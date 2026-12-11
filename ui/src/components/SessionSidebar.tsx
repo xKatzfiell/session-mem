@@ -286,7 +286,7 @@ export function SessionSidebar() {
       id="session-sidebar"
       aria-label="Sessions"
       inert={compact && !drawerOpen ? true : undefined}
-      className={`flex w-72 shrink-0 flex-col border-r border-hairline bg-surface max-[860px]:fixed max-[860px]:inset-y-0 max-[860px]:left-0 max-[860px]:z-[90] max-[860px]:w-[min(320px,86vw)] max-[860px]:shadow-popover max-[860px]:transition-transform max-[860px]:duration-base max-[860px]:ease-openbot ${drawerOpen ? 'max-[860px]:translate-x-0' : 'max-[860px]:-translate-x-full'}`}
+      className={`flex w-(--sidebar-w) shrink-0 flex-col border-r border-hairline bg-surface max-[860px]:fixed max-[860px]:inset-y-0 max-[860px]:left-0 max-[860px]:z-[90] max-[860px]:w-[min(320px,86vw)] max-[860px]:shadow-popover max-[860px]:transition-transform max-[860px]:duration-base max-[860px]:ease-openbot ${drawerOpen ? 'max-[860px]:translate-x-0' : 'max-[860px]:-translate-x-full'}`}
     >
       <header className="flex flex-col gap-3 px-3 pb-3 pt-3">
         <div className="flex items-center justify-between">

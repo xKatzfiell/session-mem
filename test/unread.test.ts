@@ -12,3 +12,17 @@ test('a chat is updated only when it changed after it was last seen, or after th
   assert.equal(isUnread(state, 'claude:a', '2026-12-11T12:05:00Z'), true); // changed after it was seen
   assert.equal(isUnread(state, 'claude:a', 'not a date'), false);
 });
+
+test('a swiped row stretches at most a little past either end', async () => {
+  const { rubber } = await import('../ui/src/sidebar/swipe.ts');
+  assert.equal(rubber(-100, 216), -100);
+  assert.equal(rubber(-5000, 216), -216 - 24);
+  assert.equal(rubber(5000, 216), 8);
+});
+
+test('sidebar width stays between its limits', async () => {
+  const { clampWidth } = await import('../ui/src/app/sidebarWidth.ts');
+  assert.equal(clampWidth(100), 220);
+  assert.equal(clampWidth(300.4), 300);
+  assert.equal(clampWidth(9999), 480);
+});

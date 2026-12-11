@@ -3,6 +3,7 @@ import { AgentIcon } from '../components/AgentIcon';
 import { CheckGlyph, HiddenGlyph, PinGlyph, TrashGlyph } from './icons';
 import { ageLabel, folderLabel } from './format';
 import { isUnread, markSeen, useSeen } from './unread';
+import { rubber } from './swipe';
 import { RowMenu } from './RowMenu';
 
 /** What a row shows. Built from a session summary, or from a search hit merged with its summary. */
@@ -56,12 +57,6 @@ function highlight(text: string, query: string | undefined): ReactNode {
   );
 }
 
-/** Offset past either end resists the finger (a third of the distance). Past the right edge it barely moves. */
-function rubber(x: number, width: number): number {
-  if (x > 0) return Math.min(x * 0.2, 8);
-  if (x < -width) return -width + (x + width) * 0.3;
-  return x;
-}
 
 /** The on-screen x of an element, so a new gesture starts from wherever an animation has got to. */
 function readX(el: HTMLElement | null): number {
@@ -152,7 +147,7 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
       d.lastX = event.clientX;
       d.lastT = event.timeStamp;
     }
-    d.raw = d.base + dx;
+    d.raw = Math.min(40, Math.max(-width - 80, d.base + dx));
     setDragX(rubber(d.raw, width));
   };
 
@@ -171,7 +166,8 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
       if (!content || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || drag.current) return;
       event.preventDefault();
       const w = wheel.current ?? { raw: readX(content), timer: 0 };
-      w.raw -= event.deltaX;
+      // Bounded, so trackpad momentum cannot pile up and a swipe back responds at once.
+      w.raw = Math.min(40, Math.max(-width - 80, w.raw - event.deltaX));
       wheel.current = w;
       setDragX(rubber(w.raw, width));
       window.clearTimeout(w.timer);

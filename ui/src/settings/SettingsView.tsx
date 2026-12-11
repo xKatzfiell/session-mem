@@ -75,7 +75,7 @@ export function SettingsView() {
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col min-[861px]:flex-row`}>
-      <aside className={`flex shrink-0 flex-col gap-3 border-b border-hairline bg-surface p-3 min-[861px]:w-72 min-[861px]:min-h-0 min-[861px]:border-r min-[861px]:border-b-0`}>
+      <aside className={`flex shrink-0 flex-col gap-3 border-b border-hairline bg-surface p-3 min-[861px]:w-(--sidebar-w) min-[861px]:min-h-0 min-[861px]:border-r min-[861px]:border-b-0`}>
         <h2 className="hidden text-14 font-semibold min-[861px]:block">Settings</h2>
         <SearchField value={query} onChange={setQuery} />
         <nav aria-label="Settings sections" className={`flex min-w-0 gap-1 overflow-x-auto min-[861px]:flex-1 min-[861px]:flex-col min-[861px]:overflow-visible`}>

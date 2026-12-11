@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { SelectionProvider } from './app/selection';
 import { SidebarProvider, useSidebar } from './app/sidebarContext';
 import { useSidebarHidden } from './app/useSidebarHidden';
+import { useSidebarWidth } from './app/sidebarWidth';
 import { useView, type View } from './app/useView';
 import { VIEW_BODY } from './app/views';
 import { IconRail } from './components/IconRail';
 import { SessionSidebar } from './components/SessionSidebar';
+import { SidebarResizer } from './components/SidebarResizer';
 import { TokenDialog } from './components/TokenDialog';
 import { ToastProvider } from './components/ui';
 import { useThemeSync } from './theme';
@@ -27,6 +29,7 @@ export function App() {
 function Shell() {
   const [view, setView] = useView();
   const [sidebarHidden, toggleSidebar] = useSidebarHidden();
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const { compact, drawerOpen, openDrawer, closeDrawer } = useSidebar();
   useThemeSync();
   const Body = VIEW_BODY[view];
@@ -50,11 +53,12 @@ function Shell() {
   });
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-frame">
+    <div className="flex h-dvh overflow-hidden bg-frame" style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}>
       <IconRail view={view} onView={go} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
       {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer.
           On wider screens Settings brings its own section list in the sidebar's place. */}
       {(compact || (!sidebarHidden && view !== 'settings')) && <SessionSidebar />}
+      {!compact && !sidebarHidden && view !== 'settings' && <SidebarResizer width={sidebarWidth} onWidth={setSidebarWidth} />}
       {compact && drawerOpen && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[80] bg-black/50" />}
       <main className="flex min-w-0 flex-1 flex-col bg-canvas">
         <Body />

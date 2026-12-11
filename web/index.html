@@ -72,6 +72,11 @@
   --radius-pill: 999px;
 
   --ease-openbot: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Motion system: three durations, two curves. Animate transform and opacity only. */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --ease-inout: cubic-bezier(0.77, 0, 0.175, 1);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -586,12 +591,15 @@ button:disabled {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 120ms var(--ease-openbot), visibility 120ms;
+  transform: scale(0.97);
+  transform-origin: left center;
+  transition: opacity var(--dur-fast) var(--ease-openbot), transform var(--dur-fast) var(--ease-openbot), visibility var(--dur-fast);
 }
 
 .quota-pop.open {
   opacity: 1;
   visibility: visible;
+  transform: scale(1);
 }
 
 .quota-pop-head {
@@ -2709,6 +2717,7 @@ button.group-header:hover {
 }
 
 .toast.leaving {
+  animation: none; /* stop toastIn so the exit transition takes over at once */
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 140ms var(--ease-openbot), transform 140ms var(--ease-openbot);
@@ -2791,6 +2800,25 @@ button.group-header:hover {
     min-height: 44px;
   }
 }
+
+/* Motion: entrances and state changes. Transform and opacity only. Gated so reduced-motion users get none of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .usage-stage { animation: stageIn var(--dur-base) var(--ease-openbot); }
+  .session-row.enter { animation: rowIn var(--dur-base) var(--ease-openbot) both; }
+  .group-body.group-enter { animation: groupIn var(--dur-base) var(--ease-openbot); }
+}
+
+@keyframes stageIn { from { opacity: 0; transform: translateY(6px); } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(4px); } }
+@keyframes groupIn { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Sidebar hide/show: the sidebar slides and fades while the rest of the page reflows (View Transitions, Chrome 111+) */
+html.vt-sidebar .sidebar { view-transition-name: sidebar; }
+::view-transition-group(*) { animation-duration: var(--dur-base); animation-timing-function: var(--ease-openbot); }
+::view-transition-old(sidebar) { animation: sidebarOut var(--dur-base) var(--ease-openbot) both; }
+::view-transition-new(sidebar) { animation: sidebarIn var(--dur-base) var(--ease-openbot) both; }
+@keyframes sidebarOut { to { opacity: 0; transform: translateX(-12px); } }
+@keyframes sidebarIn { from { opacity: 0; transform: translateX(-12px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -4232,6 +4260,15 @@ button.group-header:hover {
 
     el.quotaStrip.innerHTML = parts.join('');
     el.quotaStrip.hidden = false;
+    // Arcs draw in once, on the first render with data; later refreshes move to their new value directly
+    const arcs = el.quotaStrip.querySelectorAll('.quota-ring-arc');
+    if (!ringsDrawn && arcs.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      ringsDrawn = true;
+      const targets = Array.from(arcs, a => a.getAttribute('stroke-dashoffset'));
+      arcs.forEach(a => a.setAttribute('stroke-dashoffset', a.getAttribute('stroke-dasharray')));
+      void el.quotaStrip.offsetWidth; // flush so the arc transition starts from empty
+      arcs.forEach((a, i) => a.setAttribute('stroke-dashoffset', targets[i]));
+    }
     const again = keepTool && Array.from(el.quotaStrip.querySelectorAll('[data-quota-tool]')).find(c => c.getAttribute('data-quota-tool') === keepTool);
     if (again) showQuotaPop(again);
   }
@@ -4344,6 +4381,9 @@ button.group-header:hover {
   const PIN_SVG = '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.8 1.6l4.6 4.6-1.2 1.2-1.4-.4-2.5 2.5.4 2.8-1.2 1.2-2.7-2.7-3.4 3.4-1-1 3.4-3.4-2.7-2.7 1.2-1.2 2.8.4 2.5-2.5-.4-1.4 1.2-1.2z"/></svg>';
   const COLLAPSED_GROUPS_KEY = 'sessionmem_collapsed_groups';
   const SIDEBAR_HIDDEN_KEY = 'sessionmem_sidebar_hidden';
+  let listEntered = false;   // the session list's entrance stagger has played
+  let groupEnterName = null; // group just expanded by a click; fades in on its next render
+  let ringsDrawn = false;    // usage rings have drawn in once
 
   function pinButtonHtml(s) {
     if (state.bulkMode) return '';
@@ -4369,6 +4409,7 @@ button.group-header:hover {
     const collapsed = loadCollapsedGroups();
     if (collapsed.has(name)) collapsed.delete(name); else collapsed.add(name);
     try { localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsed])); } catch (_) {}
+    groupEnterName = collapsed.has(name) ? null : name; // expanding fades the group in; collapsing is instant
     renderSessionList();
     const header = el.sessionList.querySelector('[data-group="' + CSS.escape(name) + '"]');
     if (header) header.focus();
@@ -4481,6 +4522,9 @@ button.group-header:hover {
     }
 
     const collapsedGroups = loadCollapsedGroups();
+    // Entrance stagger runs once, on the first real list render; later polls re-render without replaying it
+    const enterList = !listEntered;
+    let enterIdx = 0;
     let html = '';
     for (const name of groupOrder) {
       const items = groups.get(name);
@@ -4501,8 +4545,12 @@ button.group-header:hover {
           const selected = !state.bulkMode && s.id === state.selectedId;
           const checked = state.bulkMode && state.bulkSelected.has(s.id);
           const dt = parseSessionDate(s);
+          const rowAttrs = enterList && enterIdx < 12
+            ? ' class="session-row enter" style="animation-delay:' + (enterIdx * 14) + 'ms"'
+            : ' class="session-row"';
+          enterIdx++;
           body +=
-            '<div class="session-row"><button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(s.id) + '"' + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
+            '<div' + rowAttrs + '><button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(s.id) + '"' + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
               renderBulkCheckHtml(checked) +
               '<div class="session-item-body">' +
                 '<div class="session-row-top">' +
@@ -4518,9 +4566,12 @@ button.group-header:hover {
             '</button>' + pinButtonHtml(s) + '</div>';
         }
       }
-      html += '<div id="' + bodyId + '"' + (open ? '' : ' hidden') + '>' + body + '</div>';
+      const bodyEnter = open && name === groupEnterName ? ' group-enter' : '';
+      html += '<div id="' + bodyId + '" class="group-body' + bodyEnter + '"' + (open ? '' : ' hidden') + '>' + body + '</div>';
     }
     el.sessionList.innerHTML = html;
+    if (enterIdx > 0) listEntered = true;
+    groupEnterName = null;
   }
 
   function updateSelectedRowHighlight() {
@@ -5810,7 +5861,18 @@ button.group-header:hover {
   }
 
   setSidebarHidden(localStorage.getItem(SIDEBAR_HIDDEN_KEY) === '1', false);
-  el.sidebarToggleBtn.addEventListener('click', () => setSidebarHidden(!isSidebarHidden()));
+  el.sidebarToggleBtn.addEventListener('click', () => {
+    const hide = !isSidebarHidden();
+    // Where View Transitions are missing or motion is reduced, the change is instant
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSidebarHidden(hide);
+      return;
+    }
+    document.documentElement.classList.add('vt-sidebar');
+    document.startViewTransition(() => setSidebarHidden(hide)).finished.then(() => {
+      document.documentElement.classList.remove('vt-sidebar');
+    });
+  });
 
   function clearSearch() {
     state.searchQuery = '';

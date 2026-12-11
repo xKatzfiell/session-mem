@@ -85,6 +85,8 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
     return { id, radius: radii[i] ?? 12, x: r * Math.cos(angle[i]!), y: r * Math.sin(angle[i]!), vx: 0, vy: 0, fx: null, fy: null };
   });
   let alpha = 1;
+  // Where the hub is held: the centre at first, then wherever it was last dropped (so releasing it never jumps back).
+  const anchor = { x: 0, y: 0 };
 
   const tick = (): boolean => {
     if (alpha < ALPHA_MIN) return false;
@@ -123,14 +125,18 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
       t.vy -= dy * f;
     }
 
-    // Centre pull keeps disconnected groups from drifting away.
+    // Centre pull (towards the hub's anchor) keeps disconnected groups from drifting away.
     for (const [i, n] of nodes.entries()) {
-      n.vx -= n.x * pull[i]! * alpha;
-      n.vy -= n.y * pull[i]! * alpha;
+      n.vx -= (n.x - anchor.x) * pull[i]! * alpha;
+      n.vy -= (n.y - anchor.y) * pull[i]! * alpha;
       const pinned = n.fx !== null && n.fy !== null;
+      if (pinned && i === hub) {
+        anchor.x = n.fx!;
+        anchor.y = n.fy!;
+      }
       if (pinned || i === hub) {
-        n.x = pinned ? n.fx! : 0;
-        n.y = pinned ? n.fy! : 0;
+        n.x = pinned ? n.fx! : anchor.x;
+        n.y = pinned ? n.fy! : anchor.y;
         n.vx = 0;
         n.vy = 0;
       } else {

@@ -46,3 +46,19 @@ test('createSim puts the most-linked chat nearest the centre', () => {
   assert.equal(fromCentre.indexOf(Math.min(...fromCentre)), 6);
   assert.equal(fromCentre[6], 0, 'the hub is held exactly at the centre');
 });
+
+test('a dropped hub stays where it was released instead of jumping back to the centre', () => {
+  const ids = ['hub', 'a', 'b', 'c'];
+  const sim = createSim(ids, ids.map(() => 14), [1, 2, 3].map((t) => ({ source: 0, target: t })));
+  for (let i = 0; i < 300 && sim.tick(); i++);
+  const hub = sim.nodes[0]!;
+  hub.fx = 200;
+  hub.fy = -120;
+  sim.reheat(0.3);
+  sim.tick();
+  hub.fx = null;
+  hub.fy = null;
+  sim.reheat(0.1);
+  sim.tick();
+  assert.deepEqual([hub.x, hub.y], [200, -120]);
+});

@@ -28,6 +28,7 @@ export interface ForceSim {
 
 const CHARGE = 20000; // repulsion strength, scaled by the cooling alpha
 const LINK_DISTANCE = 190;
+const LABEL_GAP = 60; // room for a node's title between neighbouring circles
 const LINK_STRENGTH = 0.08;
 const CENTER_PULL = 0.03;
 const VELOCITY_DECAY = 0.6;
@@ -49,8 +50,10 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
   const maxDegree = Math.max(1, ...degree);
   const rank = new Map(ids.map((_, i) => i).sort((a, b) => degree[b]! - degree[a]! || a - b).map((node, r) => [node, r] as const));
   const pull = degree.map((d) => CENTER_PULL * (1 + 2 * (d / maxDegree)));
+  // The most-linked chat is held at the centre (unless dragged); the rest arrange around it.
+  const hub = ids.findIndex((_, i) => rank.get(i) === 0);
   const nodes: LayoutNode[] = ids.map((id, i) => {
-    const r = 30 * Math.sqrt(rank.get(i)! + 1);
+    const r = i === hub ? 0 : 30 * Math.sqrt(rank.get(i)! + 1);
     const angle = rank.get(i)! * GOLDEN_ANGLE;
     return { id, radius: radii[i] ?? 12, x: r * Math.cos(angle), y: r * Math.sin(angle), vx: 0, vy: 0, fx: null, fy: null };
   });
@@ -69,7 +72,9 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
         const dy = a.y - b.y;
         const d2 = Math.max(dx * dx + dy * dy, 1);
         const d = Math.sqrt(d2);
-        const f = (CHARGE * alpha) / d2;
+        // Plus a hard push when circles (and the label line under them) would touch.
+        const overlap = a.radius + b.radius + LABEL_GAP - d;
+        const f = (CHARGE * alpha) / d2 + (overlap > 0 ? overlap * 0.5 : 0);
         a.vx += (dx / d) * f;
         a.vy += (dy / d) * f;
         b.vx -= (dx / d) * f;
@@ -95,9 +100,10 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
     for (const [i, n] of nodes.entries()) {
       n.vx -= n.x * pull[i]! * alpha;
       n.vy -= n.y * pull[i]! * alpha;
-      if (n.fx !== null && n.fy !== null) {
-        n.x = n.fx;
-        n.y = n.fy;
+      const pinned = n.fx !== null && n.fy !== null;
+      if (pinned || i === hub) {
+        n.x = pinned ? n.fx! : 0;
+        n.y = pinned ? n.fy! : 0;
         n.vx = 0;
         n.vy = 0;
       } else {

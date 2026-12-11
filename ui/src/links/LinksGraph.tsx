@@ -78,20 +78,15 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
     const svg = svgRef.current;
     if (!sim || !svg || sim.nodes.length === 0) return;
     const { width, height } = svg.getBoundingClientRect();
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
+    // Centre on the origin, where the layout holds the most-linked chat, and fit the farthest node on each axis.
+    let reachX = 0;
+    let reachY = 0;
     for (const n of sim.nodes) {
-      minX = Math.min(minX, n.x - n.radius);
-      maxX = Math.max(maxX, n.x + n.radius);
-      minY = Math.min(minY, n.y - n.radius);
-      maxY = Math.max(maxY, n.y + n.radius + 20);
+      reachX = Math.max(reachX, Math.abs(n.x) + n.radius);
+      reachY = Math.max(reachY, Math.abs(n.y) + n.radius + 20);
     }
-    const k = clamp(Math.min(width / (maxX - minX + 2 * PAD), height / (maxY - minY + 2 * PAD)), MIN_K, 1.5);
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    setView({ k, x: width / 2 - cx * k, y: height / 2 - cy * k });
+    const k = clamp(Math.min(width / (2 * (reachX + PAD)), height / (2 * (reachY + PAD))), MIN_K, 1.5);
+    setView({ k, x: width / 2, y: height / 2 });
   }, []);
 
   // The layout runs here, not in render. Reduced motion settles it at once; otherwise it animates over frames.

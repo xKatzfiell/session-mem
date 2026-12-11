@@ -44,4 +44,5 @@ test('createSim puts the most-linked chat nearest the centre', () => {
   for (let i = 0; i < 1000 && sim.tick(); i++);
   const fromCentre = sim.nodes.map((n) => Math.hypot(n.x, n.y));
   assert.equal(fromCentre.indexOf(Math.min(...fromCentre)), 6);
+  assert.equal(fromCentre[6], 0, 'the hub is held exactly at the centre');
 });

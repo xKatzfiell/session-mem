@@ -2832,7 +2832,9 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
   }
 }
 
-.empty-menu-btn { margin-bottom: 8px; }
+/* Must come after .btn (display: inline-flex), or the desktop hide loses on equal specificity */
+.empty-menu-btn { display: none; margin-bottom: 8px; }
+@media (max-width: 860px) { .empty-menu-btn { display: inline-flex; } }
 .empty-stage-logo { width: 44px; height: 44px; border-radius: var(--radius-lg); }
 .kbd {
   font-family: var(--font-mono);
@@ -2961,12 +2963,12 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
     </div>
 
     <div class="sidebar-footer" title="Serving on 127.0.0.1 (this machine only)">
-      <span id="sidebarSummary">0 sessions</span>
+      <span id="sidebarSummary"></span>
     </div>
   </aside>
 
   <main class="main-stage" id="mainStage">
-    <div id="emptyStage" class="empty-stage">
+    <div id="emptyStage" class="empty-stage" style="display:none;">
       <button id="emptyMenuBtn" class="btn mobile-menu-btn empty-menu-btn" type="button">Browse Sessions</button>
       <div class="brand-logo empty-stage-logo" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -3893,11 +3895,13 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
     const silent = !!(opts && opts.silent);
     const q = state.searchQuery.trim();
 
+    // Skeleton only if the load is slow: a fast load goes straight from blank to the list
+    let skeletonTimer = null;
     if (!silent) {
       state.loadingList = true;
       el.refreshBtn.classList.add('spinning');
       if (state.sessions.length === 0 && !state.searchHits) {
-        renderSidebarSkeleton();
+        skeletonTimer = setTimeout(renderSidebarSkeleton, 250);
       }
     }
 
@@ -3950,6 +3954,8 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
       // Auto-select first session on initial load if none selected
       if (!state.selectedId && !q && state.sessions.length > 0 && window.innerWidth > 860) {
         selectSession(state.sessions[0].id);
+      } else if (!state.selectedId && !mainViewOpen()) {
+        el.emptyStage.style.display = 'flex'; // empty stage is hidden until this decision
       }
     } catch (err) {
       if (err.message !== 'Unauthorized' && err.message !== 'Missing auth token' && !silent) {
@@ -3960,6 +3966,7 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
         }
       }
     } finally {
+      clearTimeout(skeletonTimer);
       state.loadingList = false;
       el.refreshBtn.classList.remove('spinning');
     }
@@ -4525,8 +4532,8 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
     }
 
     const collapsedGroups = loadCollapsedGroups();
-    // Entrance stagger runs once, on the first real list render; later polls re-render without replaying it
-    const enterList = !listEntered;
+    // Stagger disabled: its fill-mode opacity:0 hid the first list for up to ~370ms
+    const enterList = false;
     let enterIdx = 0;
     let html = '';
     for (const name of groupOrder) {
@@ -6338,10 +6345,10 @@ html.vt-sidebar .sidebar { view-transition-name: sidebar; }
   if (!authToken) {
     showAuthOverlay();
   } else {
-    connectEventSource();
-    loadSavedTheme();
-    loadSessions();
+    // Data first, in parallel; the SSE connection is opened after and never gates the list
+    Promise.all([loadSavedTheme(), loadSessions()]);
     loadQuotas();
+    connectEventSource();
   }
 })();
 </script>

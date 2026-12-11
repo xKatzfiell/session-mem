@@ -60,12 +60,11 @@ function highlight(text: string, query: string | undefined): ReactNode {
 }
 
 
-/** The row's current offset (shrunk by its right margin, or nudged right by a transform), so a new gesture starts mid-animation. */
+/** The on-screen x of an element, so a new gesture starts from wherever an animation has got to. */
 function readX(el: HTMLElement | null): number {
   if (!el) return 0;
-  const style = getComputedStyle(el);
-  const nudge = style.transform && style.transform !== 'none' ? new DOMMatrix(style.transform).m41 : 0;
-  return nudge - (parseFloat(style.marginRight) || 0);
+  const transform = getComputedStyle(el).transform;
+  return transform && transform !== 'none' ? new DOMMatrix(transform).m41 : 0;
 }
 
 interface Drag {
@@ -258,9 +257,8 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
         )}
         <div
           ref={setContent}
-          // Opening narrows the row instead of sliding it, so the title keeps its start and only its end is truncated.
-          style={{ marginRight: Math.max(0, -x), transform: x > 0 ? `translate3d(${x}px, 0, 0)` : undefined }}
-          className={`group relative flex min-w-0 flex-1 bg-surface ${dragX === null ? 'transition-[margin,transform] duration-base ease-openbot motion-reduce:transition-none' : ''}`}
+          style={{ transform: `translate3d(${x}px, 0, 0)` }}
+          className={`group relative flex min-w-0 flex-1 bg-surface ${dragX === null ? 'transition-transform duration-base ease-openbot motion-reduce:transition-none' : ''}`}
         >
           <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-md ${rowClass}`} />
           <button

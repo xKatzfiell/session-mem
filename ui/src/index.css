@@ -22,16 +22,16 @@
   --color-frame: light-dark(#E8E8EB, #0D0D0D);
   --color-canvas: light-dark(#FFFFFF, #1A1A1A);
   --color-surface: light-dark(#F5F5F6, #212121);
-  --color-raised: light-dark(#F0F0F2, #242424);
-  --color-active: light-dark(#E4E4E8, #2A2A2A);
-  --color-subtle: light-dark(#F0F0F2, #141414);
-  --color-hairline: light-dark(rgba(20, 20, 20, 0.08), rgba(255, 255, 255, 0.075));
-  --color-strong: light-dark(#DCDCE0, #333335);
+  --color-raised: light-dark(#EBEBEE, #2C2C2E);
+  --color-active: light-dark(#E0E0E5, #343437);
+  --color-subtle: light-dark(#EDEDF0, #2A2A2C);
+  --color-hairline: light-dark(rgba(20, 20, 20, 0.1), rgba(255, 255, 255, 0.12));
+  --color-strong: light-dark(#D4D4D9, #404043);
 
   /* Text */
   --color-primary: light-dark(#141416, #F2F2F3);
-  --color-secondary: light-dark(#5E5E64, #9A9AA0);
-  --color-tertiary: light-dark(#64646A, #909096);
+  --color-secondary: light-dark(#55555B, #ADADB3);
+  --color-tertiary: light-dark(#5E5E64, #A0A0A6);
 
   /* Solid button: the one filled, high-contrast control */
   --color-solid: light-dark(#141414, #F0F0F0);

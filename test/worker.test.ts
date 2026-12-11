@@ -277,7 +277,7 @@ interface Harness {
 }
 
 async function startHarness(
-  options: { roots?: string[]; debounceMs?: number; sessions?: Session[] } = {},
+  options: { roots?: string[]; debounceMs?: number; sessions?: Session[]; webDir?: string } = {},
 ): Promise<Harness> {
   const root = mkdtempSync(join(tmpdir(), 'sessionmem-worker-'));
   tmpRoots.push(root);
@@ -291,6 +291,7 @@ async function startHarness(
       version: '9.9.9-test',
       homeDir: '/home/tester',
       webUIHtml: '<!doctype html><html><title>SessionMem</title><body>UI</body></html>',
+      ...(options.webDir ? { webDir: options.webDir } : {}),
       watch: { roots: options.roots ?? [] },
       watchDebounceMs: options.debounceMs ?? 20,
       heartbeatMs: 60_000,
@@ -703,7 +704,13 @@ test('root serves the UI with the security headers and no session data', async (
 });
 
 test('the React UI CSP allows only same-origin scripts, styles and fetch/SSE; the legacy UI at / keeps its inline CSP', async () => {
-  const h = await startHarness();
+  // Own fixture build: CI runs tests before `npm run build`, so web/app may not exist yet.
+  const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
+  tmpRoots.push(webDir);
+  mkdirSync(join(webDir, 'app'), { recursive: true });
+  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title>');
+  writeFileSync(join(webDir, 'app', 'index.html'), '<!doctype html><title>app</title>');
+  const h = await startHarness({ webDir });
   try {
     const csp = String((await send(h.port, { path: '/app' })).headers['content-security-policy']);
     assert.equal(

@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { AI_TOOL_INFO, AI_TOOLS, DISTANT_PAST, type AITool, type Message, type Session } from './models.ts';
 import { shortHome } from './install.ts';
 import { redact } from './redact.ts';
-import { containsTerm, fold, indexRanks, normalizeTerms, searchKey, termForms, type SearchHits, type SearchIndex } from './search-index.ts';
+import { containsTerm, fold, hasWord, idfWeight, indexRanks, normalizeTerms, RANK_MIN_TERMS, searchKey, splitAgentTerm, termForms, wordsOf, type SearchHits, type SearchIndex } from './search-index.ts';
 
 export const SERVER_NAME = 'sessionmem';
 export const SERVER_VERSION = '2.0.0-alpha.0';
@@ -552,7 +552,7 @@ export class McpServer {
   }
 
   /** Syncs the index from `loaded` (titles as shown), then returns its hits. `undefined` means scan in memory. */
-  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[]): SearchHits | undefined {
+  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[], keep: (key: string) => boolean): SearchHits | undefined {
     const index = this.deps.search;
     if (index === undefined) return undefined;
     try {
@@ -560,18 +560,23 @@ export class McpServer {
     } catch {
       return undefined;
     }
-    return indexRanks(index, terms);
+    return indexRanks(index, terms, keep);
   }
 
   private async runSessionsSearch(args: Args): Promise<Record<string, unknown>> {
     const rawQuery = (strArg(args.query) ?? '').trim();
     if (!rawQuery) return toolResult("Missing required parameter 'query'.", true);
-    const terms = normalizeTerms(rawQuery);
-    if (terms.length === 0) return toolResult('Query must contain at least one search term.', true);
+    const words = normalizeTerms(rawQuery);
+    if (words.length === 0) return toolResult('Query must contain at least one search term.', true);
 
     const rawTool = strArg(args.tool);
-    const toolFilter = parseTool(args.tool);
-    if (rawTool && toolFilter === undefined) return toolResult(`Unknown agent '${rawTool}'.`, true);
+    const toolArg = parseTool(args.tool);
+    if (rawTool && toolArg === undefined) return toolResult(`Unknown agent '${rawTool}'.`, true);
+    // A named agent ("claude ile logoyu") filters by tool, unless the caller already passed `tool`.
+    const agent: { tool?: AITool; terms: string[] } = toolArg === undefined ? splitAgentTerm(words) : { terms: words };
+    const toolFilter = toolArg ?? agent.tool;
+    const terms = agent.terms;
+    const ranked = terms.length >= RANK_MIN_TERMS;
     const time = timeFilter(args);
     if (time.error) return toolResult(time.error, true);
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
@@ -584,24 +589,41 @@ export class McpServer {
     const loaded = snapshot.loaded;
     const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     const home = this.deps.homeDir;
-    // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
-    const indexed = this.searchRanks(loaded, titles, terms);
+    // Scope (agent, folder, dates) is applied to the index hits before AND-vs-OR, so out-of-scope sessions cannot
+    // satisfy an AND and hide the fallback. With the index, only its candidates are scanned in memory (snippets stay
+    // in-memory, so redaction applies).
+    const inScope = (s: Session): boolean => (toolFilter === undefined || s.tool === toolFilter)
+      && (!projectFilter || s.cwd.toLowerCase().includes(projectFilter))
+      && s.modified.getTime() >= time.from && s.modified.getTime() < time.to;
+    const eligible = new Set(sessions.filter(inScope).map(searchKey));
+    const indexed = this.searchRanks(loaded, titles, terms, (key) => eligible.has(key));
     const pool = indexed === undefined ? sessions : sessions.filter((s) => indexed.ranks.has(searchKey(s)));
 
+    /** Per term: in the title, in the folder or id, and how many visible messages hold it. */
+    /** `exact`: the term is a whole word somewhere (not only a prefix or stem inside a longer word). */
+    interface TermWeight {
+      title: boolean;
+      folder: boolean;
+      body: number;
+      exact: boolean;
+    }
     interface Candidate {
       session: Session;
       title: string;
       score: number;
       matched: number;
+      exact: number;
       matchedIndex: number | undefined;
       matchedRole: string;
       matchedText: string;
+      weights: TermWeight[];
     }
     interface SearchHit {
       session: Session;
       title: string;
       score: number;
       matched: number;
+      exact: number;
       matchedIndex: number | undefined;
       snippet: string;
     }
@@ -620,15 +642,18 @@ export class McpServer {
       const idLower = fold(s.sessionId);
 
       const matchedTerms = new Set<string>();
+      const weights: TermWeight[] = [];
+      const titleWords = wordsOf(titleLower);
+      const folderWords = wordsOf(`${cwdLower} ${idLower}`);
       let score = 0;
       for (const term of terms) {
-        if (containsTerm(titleLower, term)) {
-          matchedTerms.add(term);
-          score += 6;
-        } else if (containsTerm(cwdLower, term) || containsTerm(idLower, term)) {
-          matchedTerms.add(term);
-          score += 3;
-        }
+        const inTitle = containsTerm(titleLower, term);
+        const inFolder = containsTerm(cwdLower, term) || containsTerm(idLower, term);
+        const exact = hasWord(titleWords, term) || hasWord(folderWords, term);
+        weights.push({ title: inTitle, folder: inFolder, body: 0, exact });
+        if (inTitle || inFolder) matchedTerms.add(term);
+        if (inTitle) score += 6;
+        else if (inFolder) score += 3;
       }
 
       let bestIndex: number | undefined;
@@ -637,12 +662,15 @@ export class McpServer {
       let bestText = '';
       visible.forEach((msg, idx) => {
         const lower = fold(msg.text);
+        const words = wordsOf(lower);
         let hitCount = 0;
-        for (const term of terms) {
+        for (const [i, term] of terms.entries()) {
           if (containsTerm(lower, term)) {
             matchedTerms.add(term);
+            weights[i].body += 1;
             hitCount += 1;
           }
+          if (hasWord(words, term)) weights[i].exact = true;
         }
         if (hitCount > bestScore) {
           bestScore = hitCount;
@@ -652,17 +680,30 @@ export class McpServer {
         }
       });
 
-      // The index already scored the candidate (weighted bm25), so the in-memory bonuses only apply without it.
-      if (indexed !== undefined) {
-        score = indexed.ranks.get(searchKey(s)) ?? 0;
-      } else {
-        score += bestScore * 4;
+      if (!ranked) score += bestScore * 4;
+      const exact = weights.filter((w) => w.exact).length;
+      candidates.push({ session: s, title, score, matched: matchedTerms.size, exact, matchedIndex: bestIndex, matchedRole: bestRole, matchedText: bestText, weights });
+    }
+
+    if (indexed !== undefined) {
+      // The index already scored every candidate (weighted bm25), so the in-memory bonuses are replaced.
+      for (const c of candidates) c.score = indexed.ranks.get(searchKey(c.session)) ?? 0;
+    } else if (ranked) {
+      // No index: approximate bm25's columns (title 10, folder 4, body 1), each term weighted by its IDF over the candidates.
+      for (const c of candidates) c.score = 0;
+      for (const [i] of terms.entries()) {
+        const withTerm = candidates.filter((c) => c.weights[i].title || c.weights[i].folder || c.weights[i].body > 0).length;
+        const idf = idfWeight(candidates.length, withTerm);
+        for (const c of candidates) {
+          const w = c.weights[i];
+          c.score += idf * (10 * Number(w.title) + 4 * Number(w.folder) + w.body);
+        }
       }
-      candidates.push({ session: s, title, score, matched: matchedTerms.size, matchedIndex: bestIndex, matchedRole: bestRole, matchedText: bestText });
     }
 
     // AND unless no session had every term, then OR: the index decides for itself, the scan checks its own candidates.
-    const orMode = indexed !== undefined ? indexed.or : !candidates.some((c) => c.matched === terms.length);
+    // Ranked queries (three or more terms) are always OR.
+    const orMode = indexed !== undefined ? indexed.or : ranked || !candidates.some((c) => c.matched === terms.length);
     const hits = candidates
       // The index's AND set is trusted as-is; the in-memory AND needs every term itself.
       .filter((c) => (indexed !== undefined && !orMode) || (orMode ? c.matched > 0 : c.matched === terms.length))
@@ -670,10 +711,13 @@ export class McpServer {
         const snippet = c.matchedIndex !== undefined
           ? `#${c.matchedIndex} (${c.matchedRole}) [${charCount(c.matchedText.trim())} chars]: ${extractSnippet(c.matchedText, terms, 190)}`
           : '(matched title/folder)';
-        return { session: c.session, title: c.title, score: c.score, matched: c.matched, matchedIndex: c.matchedIndex, snippet };
+        return { session: c.session, title: c.title, score: c.score, matched: c.matched, exact: c.exact, matchedIndex: c.matchedIndex, snippet };
       });
 
+    // Whole-word hits first, so "logo" does not rank "Logout" (a prefix hit) above a session that says "logo".
     hits.sort((a, b) => {
+      if (a.exact !== b.exact) return b.exact - a.exact;
+      if (ranked && a.score !== b.score) return b.score - a.score;
       if (orMode && a.matched !== b.matched) return b.matched - a.matched;
       if (a.score !== b.score) return b.score - a.score;
       return b.session.modified.getTime() - a.session.modified.getTime();
@@ -684,8 +728,11 @@ export class McpServer {
     }
 
     const top = hits.slice(0, limit);
-    const header = orMode ? ` (no session had all ${terms.length} terms; OR fallback, ranked by terms matched)` : '';
-    const lines: string[] = [`Search '${rawQuery}'${header}: showing ${top.length} of ${hits.length} matching sessions`];
+    const agentTag = agent.tool !== undefined ? ` (agent: ${agent.tool})` : '';
+    let header = '';
+    if (ranked) header = ` (ranked by relevance over ${terms.length} terms)`;
+    else if (orMode) header = ` (no session had all ${terms.length} terms; OR fallback, ranked by terms matched)`;
+    const lines: string[] = [`Search '${rawQuery}'${agentTag}${header}: showing ${top.length} of ${hits.length} matching sessions`];
     let totalContextBudget = 24_000;
     for (const hit of top) {
       const s = hit.session;

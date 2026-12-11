@@ -878,6 +878,26 @@ test('list filters by tool and by query terms, and clamps limit', async () => {
   }
 });
 
+test('search folds Turkish dotted/dotless i and stems suffixes, like sessions_search', async () => {
+  const turkish = session({
+    tool: 'claude', sessionId: 'tr-1', origin: 'standard', title: 'Işık planı', nativeTitle: 'Işık planı',
+    messages: [{ id: 0, role: 'user', text: 'Ekran tasarımı ve logo notları', isInjected: false }],
+  });
+  const h = await startHarness({ sessions: [turkish] });
+  try {
+    const hitsFor = async (q: string): Promise<string[]> => {
+      const body = (await send(h.port, { path: `/api/search?q=${enc(q)}`, headers: auth })).json() as { hits: Array<{ id: string }> };
+      return body.hits.map((hit) => hit.id);
+    };
+    assert.deepEqual(await hitsFor('IŞIK'), ['claude:standard:tr-1']);
+    assert.deepEqual(await hitsFor('isik'), ['claude:standard:tr-1']);
+    assert.deepEqual(await hitsFor('logoyu'), ['claude:standard:tr-1'], 'a Turkish suffix reaches its stem');
+    assert.deepEqual(await hitsFor('ne yaptık'), [], 'stopwords are dropped, and no session has yaptik');
+  } finally {
+    await h.stop();
+  }
+});
+
 test('search finds visible transcript text, never hidden text, and returns snippets', async () => {
   const h = await startHarness();
   try {

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { EMPTY_MCP_TITLES, DEFAULT_MCP_MAX_CHARS, DEFAULT_MCP_PER_MESSAGE_MAX_CHARS, McpServer, type McpDeps } from '../src/mcp.ts';
 import { makeSession } from '../src/session-helpers.ts';
 import type { Message, Session } from '../src/models.ts';
-import { SearchIndex, fold, indexRanks, normalizeTerms, searchIndexPath, searchKey, termStem, type SearchHits, type SearchRanks } from '../src/search-index.ts';
+import { SearchIndex, fold, indexRanks, normalizeTerms, searchIndexPath, searchKey, splitAgentTerm, termStem, type SearchHits, type SearchRanks } from '../src/search-index.ts';
 
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKE0123456789';
 
@@ -123,7 +123,8 @@ test('user input is quoted: " * NEAR - are plain characters, and terms are not p
     assert.equal(index.query(['NEAR'])?.size, 1, 'NEAR is a plain word');
     assert.equal(index.query(['"quoted"'])?.size, 1, 'quotes are stripped by the tokenizer');
     assert.equal(index.query(['foo*'])?.size, 1, 'a * is stripped by the tokenizer, so foo* is the term foo');
-    assert.equal(index.query(['fo'])?.size, 1, 'a term matches as a prefix, like the old substring scan');
+    assert.equal(index.query(['foob'])?.size, 1, 'a term of 3+ chars matches as a prefix, like the old substring scan');
+    assert.equal(index.query(['fo'])?.size, 0, 'a term of 2 chars or fewer matches whole words only');
     assert.equal(index.query(['obar'])?.size, 0, 'not a suffix or mid-word match');
     assert.equal(index.query(['-foobar'])?.size, 1, 'a leading - does not exclude');
     assert.equal(index.query(['quoted', 'a"b'])?.size, 0, 'a " inside a term does not break the query');
@@ -316,4 +317,32 @@ test('MCP sessions_search gives the same result with a throwing index as without
 test('searchIndexPath lives in the support dir as search-v3.sqlite', () => {
   const path = searchIndexPath({ platform: 'linux', homeDir: '/home/dev', env: {} });
   assert.equal(path, join('/home/dev', '.config', 'sessionmem', 'search-v3.sqlite'));
+});
+
+test('splitAgentTerm turns one named agent into a filter, and leaves other queries alone', () => {
+  assert.deepEqual(splitAgentTerm(['claude', 'logo', 'yaptik']), { tool: 'claude', terms: ['logo', 'yaptik'] });
+  assert.deepEqual(splitAgentTerm(fold('Antigravity notes').split(' ')), { tool: 'gemini', terms: ['notes'] });
+  assert.deepEqual(splitAgentTerm(['claude']), { terms: ['claude'] }, 'a lone agent name stays a search word');
+  assert.deepEqual(splitAgentTerm(['claude', 'codex', 'logo']), { terms: ['claude', 'codex', 'logo'] }, 'two agents: no filter');
+  assert.deepEqual(splitAgentTerm(['logo', 'pi']), { tool: 'pi', terms: ['logo'] });
+});
+
+test('three or more terms rank by bm25 (ranked, OR); one or two keep AND', () => {
+  withIndex((index, dir) => {
+    const partial = fileSession(dir, 'partial', [msg(0, 'user', 'alpha yaptik')], '/work/a');
+    const all = fileSession(dir, 'all', [msg(0, 'user', 'alpha logo yaptik')], '/work/b');
+    // Filler gives bm25 a real IDF; with two documents every term weighs almost nothing.
+    const filler = Array.from({ length: 6 }, (_, i) => fileSession(dir, `filler-${i}`, [msg(0, 'user', `unrelated words ${i}`)], '/work/c'));
+    index.sync([partial, all, ...filler], (s) => (s.sessionId === 'all' ? 'Logo prompt' : 'Plain'));
+    const three = index.search(['alpha', 'logo', 'yaptik']) as SearchHits;
+    assert.equal(three.ranked, true);
+    assert.equal(three.or, true);
+    assert.equal(three.ranks.size, 2);
+    assert.ok((three.ranks.get(searchKey(all)) ?? 0) > (three.ranks.get(searchKey(partial)) ?? 0), 'the session with every term ranks first');
+    const two = index.search(['alpha', 'yaptik']) as SearchHits;
+    assert.equal(two.ranked, false);
+    assert.equal(two.or, false);
+    assert.deepEqual(new Set(two.ranks.keys()), new Set([searchKey(partial), searchKey(all)]), 'both sessions hold alpha and yaptik');
+    assert.equal(index.search(['alpha', 'zebra'])?.or, true, 'no session holds both: OR fallback');
+  });
 });

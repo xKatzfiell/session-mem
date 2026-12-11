@@ -1,3 +1,4 @@
+import { SelectionProvider } from './app/selection';
 import { useSidebarHidden } from './app/useSidebarHidden';
 import { useView } from './app/useView';
 import { VIEW_BODY } from './app/views';
@@ -15,13 +16,15 @@ export function App() {
 
   return (
     <ToastProvider>
-      <div className="flex h-dvh overflow-hidden bg-frame">
-        <IconRail view={view} onView={setView} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
-        {!sidebarHidden && <SessionSidebar />}
-        <main className="flex min-w-0 flex-1 flex-col bg-canvas">
-          <Body />
-        </main>
-      </div>
+      <SelectionProvider>
+        <div className="flex h-dvh overflow-hidden bg-frame">
+          <IconRail view={view} onView={setView} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
+          {!sidebarHidden && <SessionSidebar />}
+          <main className="flex min-w-0 flex-1 flex-col bg-canvas">
+            <Body />
+          </main>
+        </div>
+      </SelectionProvider>
     </ToastProvider>
   );
 }

@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react';
 import { EmptyState } from '../components/ui';
 import { IconLinks, IconSessions, IconSettings, IconUsage } from '../components/icons';
+import { SessionView } from '../session/SessionDetail';
 import type { View } from './useView';
 
 export const VIEWS: ReadonlyArray<{ id: View; label: string; Icon: ComponentType }> = [
@@ -25,7 +26,7 @@ function Placeholder({ title }: { title: string }) {
 
 /** Body of each view, rendered in the main column. */
 export const VIEW_BODY: Record<View, ComponentType> = {
-  sessions: () => <Placeholder title="Sessions" />,
+  sessions: SessionView,
   usage: () => <Placeholder title="Usage" />,
   links: () => <Placeholder title="Links" />,
   settings: () => <Placeholder title="Settings" />,

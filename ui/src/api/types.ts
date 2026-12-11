@@ -12,6 +12,7 @@ export type {
   HideResponseDTO,
   HiddenSessionItemDTO,
   HiddenSessionsResponseDTO,
+  Message,
   OpenResponseDTO,
   ProviderQuota,
   ProviderUsageRow,

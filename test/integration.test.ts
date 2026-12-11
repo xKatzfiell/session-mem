@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -471,6 +471,30 @@ test('loadAll merges every reader, sorts newest first, and an empty home yields 
     const tools = new Set<AITool>(all.map((s) => s.tool));
     assert.ok(tools.has('claude') && tools.has('codex'));
     assert.ok(AI_TOOLS.length === 12);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('loadAll gives a copied session file a unique id: the newest keeps the composite id', () => {
+  const fx = fixtureHome();
+  try {
+    const older = join(fx.home, '.claude', 'projects', 'proj-a', 'feb18ae5.jsonl');
+    const newer = join(fx.home, '.claude', 'projects', 'proj-b', 'feb18ae5.jsonl');
+    const line = (text: string) => `{"type":"user","cwd":"/Users/dev/A","message":{"content":"${text}"}}\n`;
+    write(older, line('copy in project A'));
+    write(newer, line('copy in project B'));
+    utimesSync(older, new Date('2026-12-01T10:00:00Z'), new Date('2026-12-01T10:00:00Z'));
+    utimesSync(newer, new Date('2026-12-10T10:00:00Z'), new Date('2026-12-10T10:00:00Z'));
+
+    const dupes = loadAll(sessionLocations(fx.ctx)).filter((s) => s.sessionId === 'feb18ae5');
+    assert.equal(dupes.length, 2);
+    assert.equal(dupes[0]!.id, 'claude:standard:feb18ae5');
+    assert.equal(dupes[0]!.path, newer);
+    assert.match(dupes[1]!.id, /^claude:standard:feb18ae5#[0-9a-f]{8}$/);
+    assert.equal(dupes[1]!.path, older);
+    // The suffix is derived from the path, so it is the same on every load.
+    assert.equal(loadAll(sessionLocations(fx.ctx)).find((s) => s.path === older)!.id, dupes[1]!.id);
   } finally {
     fx.cleanup();
   }

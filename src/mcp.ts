@@ -441,7 +441,10 @@ export class McpServer {
   }
 
   private async runSessionsList(args: Args): Promise<Record<string, unknown>> {
-    const { sessions, titles } = await this.cache.snapshot();
+    const snapshot = await this.cache.snapshot();
+    const titles = snapshot.titles;
+    // Sessions with no visible messages stay readable by id (sessions_read) but are not listed.
+    const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     const home = this.deps.homeDir;
     const rawTool = strArg(args.tool);
     const toolFilter = parseTool(args.tool);
@@ -512,7 +515,10 @@ export class McpServer {
     const contextMessages = clamp(intArg(args.context_messages) ?? 0, 0, 2);
     const contextMaxChars = clamp(intArg(args.context_max_chars) ?? 900, 400, 10_000);
 
-    const { sessions, titles, loaded } = await this.cache.snapshot();
+    const snapshot = await this.cache.snapshot();
+    const titles = snapshot.titles;
+    const loaded = snapshot.loaded;
+    const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     const home = this.deps.homeDir;
     // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
     const ranks = this.searchRanks(loaded, titles, terms);
@@ -632,10 +638,15 @@ export class McpServer {
     if (!queryId) return toolResult("Missing required parameter 'session_id'.", true);
 
     const { sessions, titles } = await this.cache.snapshot();
-    const session = resolveSession(queryId, sessions);
-    if (!session) {
+    const resolved = resolveSession(queryId, sessions);
+    if (!resolved) {
       return toolResult(`Session not found: '${queryId}'. Call sessions_list or sessions_search first.`, true);
     }
+    if ('ambiguous' in resolved) {
+      const ids = resolved.ambiguous.map((s) => s.id).join(', ');
+      return toolResult(`Ambiguous session '${queryId}' matches ${resolved.ambiguous.length} sessions: ${ids}. Pass one full id.`, true);
+    }
+    const session = resolved.session;
     const home = this.deps.homeDir;
     const prefs = await this.deps.preferences();
 
@@ -831,15 +842,22 @@ export class McpServer {
   }
 }
 
-/** `resolveSession`: exact composite id, then raw sessionId, then a unique prefix of 6+ chars. */
-function resolveSession(query: string, sessions: Session[]): Session | undefined {
-  const exact = sessions.find((s) => s.id === query);
-  if (exact) return exact;
-  const rawExact = sessions.find((s) => s.sessionId === query);
-  if (rawExact) return rawExact;
-  if (charCount(query) >= 6) {
-    const prefixMatches = sessions.filter((s) => s.id.startsWith(query) || s.sessionId.startsWith(query));
-    if (prefixMatches.length === 1) return prefixMatches[0];
+/**
+ * `resolveSession`: exact composite id, then raw sessionId, then a prefix of 6+ chars. The first level
+ * with any match decides; more than one match there is ambiguous, never a silent pick.
+ */
+function resolveSession(
+  query: string,
+  sessions: Session[],
+): { session: Session } | { ambiguous: Session[] } | undefined {
+  const levels = [
+    sessions.filter((s) => s.id === query),
+    sessions.filter((s) => s.sessionId === query),
+    charCount(query) >= 6 ? sessions.filter((s) => s.id.startsWith(query) || s.sessionId.startsWith(query)) : [],
+  ];
+  for (const matches of levels) {
+    if (matches.length === 1) return { session: matches[0] };
+    if (matches.length > 1) return { ambiguous: matches };
   }
   return undefined;
 }

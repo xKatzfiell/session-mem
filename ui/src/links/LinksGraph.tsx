@@ -487,7 +487,7 @@ function DetailPanel({
   const node = model.nodes[index]!;
   const updated = new Date(node.updatedAt * 1000).toLocaleDateString(undefined, DATE);
   return (
-    <aside aria-label="Chat details" className="relative z-10 ml-auto flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-hairline bg-surface p-4 text-13">
+    <aside aria-label="Chat details" className="relative z-10 flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-hairline bg-surface p-4 text-13">
       <div className="flex items-start gap-2">
         <AgentIcon tool={node.tool} size={16} />
         <h2 className="min-w-0 flex-1 break-words text-14 font-semibold">{node.title}</h2>

@@ -83,10 +83,10 @@ function SessionDetail({ id, onMenu }: { id: string; onMenu?: () => void }) {
   const [cursor, setCursor] = useState(0);
   const [confirming, setConfirming] = useState(false);
 
-  // Alt+Cmd/Ctrl+F opens find (legacy parity). Plain Cmd/Ctrl+F stays with the browser.
+  // Cmd+F (Ctrl+F on Windows/Linux) searches this chat instead of the whole page, while a chat is open.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey) return;
       if (event.key.toLowerCase() !== 'f' && event.code !== 'KeyF') return;
       event.preventDefault();
       setFindOpen(true);

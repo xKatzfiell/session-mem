@@ -3287,12 +3287,12 @@ button.group-header:hover {
     if (cfg) {
       if (cfg.single) {
         return '<span class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
-          '<img class="tool-png" src="/icons/' + cfg.single + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+          '<img class="tool-png" src="/icons/' + cfg.single + '.png?v=2" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
         '</span>';
       }
       return '<span class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
-        '<img class="tool-png tool-png-light" src="/icons/' + cfg.light + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
-        '<img class="tool-png tool-png-dark" src="/icons/' + cfg.dark + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+        '<img class="tool-png tool-png-light" src="/icons/' + cfg.light + '.png?v=2" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+        '<img class="tool-png tool-png-dark" src="/icons/' + cfg.dark + '.png?v=2" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
       '</span>';
     }
     const c = toolColor(toolId);

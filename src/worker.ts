@@ -515,8 +515,9 @@ export class WorkerServer {
     });
   }
 
-  /** Ends SSE streams, stops the watcher and the heartbeat, and closes the listener. */
+  /** Ends SSE streams, stops the watcher and the heartbeat, closes the search index and the listener. */
   stop(): Promise<void> {
+    this.deps.search?.close?.();
     if (!this.running) return Promise.resolve();
     this.running = false;
     this.watcher.stop();

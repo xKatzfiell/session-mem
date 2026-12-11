@@ -224,7 +224,8 @@ test('stale launch scripts are removed on the next launch and fresh ones are kep
   const scripts = readdirSync(env.launchDir).filter((n) => n.endsWith('.sh'));
   assert.equal(scripts.length, 2, 'fresh file plus the new launch script');
   const launchScript = scripts.find((n) => n !== 'new.sh') ?? '';
-  assert.ok(statSync(join(env.launchDir, launchScript)).mode & 0o100, 'launch script is executable');
+  // Windows has no exec bit; the launcher is only run on POSIX there.
+  if (process.platform !== 'win32') assert.ok(statSync(join(env.launchDir, launchScript)).mode & 0o100, 'launch script is executable');
 });
 
 test('defaultActionEnv exposes the real launch dir under the OS temp folder', () => {

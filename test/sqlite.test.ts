@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { immutableUri, openReadOnly } from '../src/sqlite.ts';
 
 function fixture(): { dir: string; db: string; writer: DatabaseSync } {
@@ -46,5 +47,8 @@ test('falls back to immutable=1 when sidecars cannot be created', { skip: proces
 });
 
 test('immutable URI form carries mode=ro and immutable=1', () => {
-  assert.match(immutableUri('/tmp/a b.db'), /^file:\/\/\/tmp\/a%20b\.db\?mode=ro&immutable=1$/);
+  // Built with pathToFileURL so the expectation is the platform's file URL (Windows gets file:///C:/...).
+  const path = join(tmpdir(), 'a b.db');
+  assert.equal(immutableUri(path), `${pathToFileURL(path).href}?mode=ro&immutable=1`);
+  assert.match(immutableUri(path), /a%20b\.db\?mode=ro&immutable=1$/);
 });

@@ -25,7 +25,7 @@ const SIDECAR_SUFFIXES = ['', '-wal', '-shm'];
  */
 export type SearchRanks = Map<string, number>;
 
-/** JSON, not a NUL separator: node:sqlite on Node 22 truncates TEXT at a NUL, and JSON escapes control chars. */
+/** JSON, not a NUL separator: node:sqlite on Node 22 and Windows reads TEXT back truncated at a NUL. */
 export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
   return JSON.stringify([session.id, session.path]);
 }
@@ -33,6 +33,7 @@ export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
 /** What the search handlers need. `undefined` means "scan in memory instead". */
 export interface SessionSearch {
   query(terms: string[]): SearchRanks | undefined;
+  close?(): void;
 }
 
 export function searchIndexPath(ctx: PlatformContext = currentContext()): string {

@@ -147,14 +147,23 @@ test('redact keeps a 1 MB input under 50 ms, including adversarial shapes', () =
 const TOKEN = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const SESSION_FILE = 'redact-claude-1';
 
-function fixtureHome(): { ctx: PlatformContext; home: string; cleanup: () => void } {
+function fixtureHome(): { ctx: PlatformContext; home: string; track: <T extends { close(): void }>(s: T) => T; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), 'sm-redact-'));
   const home = join(root, 'home');
   mkdirSync(home, { recursive: true });
+  const tracked: Array<{ close(): void }> = [];
   return {
     ctx: { platform: 'macOS', homeDir: home, env: {} },
     home,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
+    // Closes the search index handle first: Windows cannot delete the folder while the SQLite file is open.
+    track: (server) => {
+      tracked.push(server);
+      return server;
+    },
+    cleanup: () => {
+      for (const server of tracked) server.close();
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 
@@ -188,7 +197,7 @@ test('MCP sessions_read and sessions_list redact the key and <private> block fro
   const fx = fixtureHome();
   try {
     seedTranscript(fx.home);
-    const server = new McpServer(mcpDepsFor(fx.ctx));
+    const server = fx.track(new McpServer(mcpDepsFor(fx.ctx)));
     const read = await toolText(server, 'sessions_read', { session_id: SESSION_FILE });
     assertNoLeak(read, 'sessions_read');
     assert.match(read, /\[redacted:anthropic\]/);

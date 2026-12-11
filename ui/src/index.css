@@ -1,1 +1,162 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens ported from the legacy web/index.html :root block.
+ * Colours use light-dark(): the pair is picked by `color-scheme`, which theme.ts sets via
+ * data-theme on <html>. Use the class names (bg-surface, text-secondary, rounded-md ...), not raw values.
+ * The default Tailwind palette, radii, sizes, shadows and easings are cleared on purpose.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+
+  /* Spacing: 1 unit = 4px, so p-1 4, p-2 8, p-3 12, p-4 16, p-6 24, p-8 32. */
+  --spacing: 4px;
+
+  /* Surfaces, from the frame (outermost) inwards */
+  --color-frame: light-dark(#E8E8EB, #0D0D0D);
+  --color-canvas: light-dark(#FFFFFF, #1A1A1A);
+  --color-surface: light-dark(#F5F5F6, #212121);
+  --color-raised: light-dark(#F0F0F2, #242424);
+  --color-active: light-dark(#E4E4E8, #2A2A2A);
+  --color-subtle: light-dark(#F0F0F2, #141414);
+  --color-hairline: light-dark(rgba(20, 20, 20, 0.08), rgba(255, 255, 255, 0.075));
+  --color-strong: light-dark(#DCDCE0, #333335);
+
+  /* Text */
+  --color-primary: light-dark(#141416, #F2F2F3);
+  --color-secondary: light-dark(#5E5E64, #9A9AA0);
+  --color-tertiary: light-dark(#64646A, #909096);
+
+  /* Solid button: the one filled, high-contrast control */
+  --color-solid: light-dark(#141414, #F0F0F0);
+  --color-on-solid: light-dark(#FFFFFF, #141414);
+  --color-solid-hover: light-dark(#262629, #FFFFFF);
+
+  /* The single accent (lilac). Also the focus ring. */
+  --color-accent: light-dark(#8E4FC0, #D6ADF2);
+
+  --color-danger: light-dark(#E8222D, #FD2F3B);
+  --color-live-green: light-dark(#16A34A, #4ADE80);
+  --color-live-amber: light-dark(#D97706, #FBBF24);
+
+  --color-code-bg: light-dark(#F5F5F7, #141414);
+  --color-code-header: light-dark(#ECECEF, #1C1C1E);
+  --color-highlight-bg: light-dark(rgba(142, 79, 192, 0.16), rgba(214, 173, 242, 0.22));
+  --color-highlight-ink: light-dark(#4A1D75, #F4E8FD);
+
+  --color-logo-m: light-dark(#141416, #FFFFFF);
+  --color-logo-bar: light-dark(#7A7A82, #8E8E93);
+  --color-logo-badge-bg: light-dark(#FFFFFF, #171719);
+
+  --color-scrollbar-thumb: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14));
+  --color-scrollbar-thumb-hover: light-dark(rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.24));
+
+  /* Usage "island" bar: always matte obsidian, both themes */
+  --color-island-bg: #0B0B0D;
+  --color-island-border: rgba(255, 255, 255, 0.11);
+  --color-island-text: rgba(255, 255, 255, 0.92);
+  --color-island-muted: rgba(255, 255, 255, 0.72);
+  --color-island-dim: rgba(255, 255, 255, 0.45);
+  --color-island-emerald: #5CE082;
+  --color-island-cost: #F5C45C;
+
+  /* Agent accents, one per tool (light, dark) */
+  --color-tool-claude: light-dark(#C75917, #F29E66);
+  --color-tool-codex: light-dark(#128052, #4FD699);
+  --color-tool-gemini: light-dark(#4D54C7, #99ABFF);
+  --color-tool-openbot: light-dark(#0F70B8, #61BFFF);
+  --color-tool-copilot: light-dark(#9438C2, #D18AFF);
+  --color-tool-opencode: light-dark(#0A858F, #3DDBDB);
+  --color-tool-qwen: light-dark(#473DD1, #8F8AFF);
+  --color-tool-ollama: light-dark(#42618A, #B8D1F5);
+  --color-tool-cursor: light-dark(#1A7AA3, #6BD6F5);
+  --color-tool-pi: light-dark(#BD7A0F, #FAC752);
+  --color-tool-hermes: light-dark(#BD2E6B, #FA7AAD);
+  --color-tool-goose: light-dark(#2E8A3D, #7AE080);
+
+  /* Radius scale 4 / 6 / 8 / 12, plus pill for counts and chips */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Type scale: text-11 text-12 text-13 text-14 text-16 text-20 */
+  --text-11: 11px;
+  --text-12: 12px;
+  --text-13: 13px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-20: 20px;
+
+  --shadow-popover: light-dark(0 10px 28px rgba(0, 0, 0, 0.14), 0 12px 32px rgba(0, 0, 0, 0.55));
+  --shadow-toast: light-dark(0 8px 20px rgba(0, 0, 0, 0.14), 0 8px 24px rgba(0, 0, 0, 0.5));
+
+  /* Motion: three durations, two curves. Animate transform and opacity only. */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --ease-openbot: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-inout: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --animate-toast-in: toast-in var(--duration-base) var(--ease-openbot);
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    background: var(--color-frame);
+    color: var(--color-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-13);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--color-scrollbar-thumb) transparent;
+  }
+
+  /* One focus style for every control. Keyboard only (:focus-visible). */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Reduced motion: same rule as the legacy UI. Near-zero durations keep transitionend and animationend firing. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

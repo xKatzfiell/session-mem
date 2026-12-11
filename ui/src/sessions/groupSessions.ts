@@ -1,4 +1,4 @@
-import type { SessionItem } from './types';
+import type { SessionSummaryDTO as SessionItem } from '../api';
 
 export const GROUP_ORDER = ['Pinned', 'Today', 'Yesterday', 'This Week', 'Earlier'] as const;
 export type DateGroup = (typeof GROUP_ORDER)[number];

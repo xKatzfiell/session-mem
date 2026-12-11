@@ -31,7 +31,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
       if (id) {
         setSelectedId(id);
       } else if (window.location.hash === '#/sessions') {
-        // The rail's Sessions button writes #/sessions and drops the id: keep the current selection in the URL.
+        // The rail's logo (Sessions) writes #/sessions and drops the id: keep the current selection in the URL.
         setSelectedId((current) => {
           if (current) window.history.replaceState(null, '', hashFor(current));
           return current;

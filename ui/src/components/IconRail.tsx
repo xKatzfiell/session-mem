@@ -3,7 +3,7 @@ import { useSidebar } from '../app/sidebarContext';
 import type { View } from '../app/useView';
 import { QuotaRings } from '../rail/QuotaRings';
 import { IconButton } from './ui';
-import { IconLinks, IconSessions, IconSettings, IconSidebar } from './icons';
+import { IconLinks, IconSettings, IconSidebar } from './icons';
 
 interface IconRailProps {
   view: View;
@@ -26,18 +26,24 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
 
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
-      {/* The app icon as drawn (square, its own padding kept), so it is never cropped or stretched. */}
-      <img src="/icons/sessionmem.png" alt="SessionMem" width={32} height={32} className="mb-2 block size-8 object-contain" />
-      {/* On phones the sidebar is a drawer; the Sessions button below opens it. */}
+      {/* The logo is the way back to the chats. The app icon is drawn as is (square, own padding), never cropped or stretched. */}
+      <button
+        type="button"
+        aria-label="Sessions"
+        title="Sessions"
+        aria-current={view === 'sessions' ? 'page' : undefined}
+        onClick={() => onView('sessions')}
+        className="mb-2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <img src="/icons/sessionmem.png" alt="" width={32} height={32} className="block size-8 object-contain" />
+      </button>
+      {/* On phones the sidebar is a drawer; the logo above opens it. */}
       {!compact && (
         <IconButton label={toggleLabel} aria-expanded={!sidebarHidden} aria-controls="session-sidebar" onClick={onToggleSidebar}>
           <IconSidebar />
         </IconButton>
       )}
       <div className="mt-2 flex flex-col items-center gap-2">
-        <IconButton label="Sessions" aria-current={view === 'sessions' ? 'page' : undefined} className={current(view === 'sessions')} onClick={() => onView('sessions')}>
-          <IconSessions />
-        </IconButton>
         <IconButton label="Links" aria-current={view === 'links' ? 'page' : undefined} className={current(view === 'links')} onClick={() => onView('links')}>
           <IconLinks />
         </IconButton>

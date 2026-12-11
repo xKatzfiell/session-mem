@@ -9,7 +9,6 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   );
 }
 
-export const IconSessions = () => <Icon><path d="M4 6h16M4 12h16M4 18h10" /></Icon>;
 export const IconUsage = () => <Icon><path d="M4 20V10M10 20V4M16 20v-6M2 20h20" /></Icon>;
 export const IconLinks = () => (
   <Icon>

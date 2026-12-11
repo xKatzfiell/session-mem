@@ -27,8 +27,8 @@ export interface ForceSim {
 }
 
 const CHARGE = 20000; // repulsion strength, scaled by the cooling alpha
-const LINK_DISTANCE = 190;
-const LABEL_GAP = 60; // room for a node's title between neighbouring circles
+const LINK_DISTANCE = 160;
+const LABEL_GAP = 110; // room for a node's title between neighbouring circles (titles are up to ~18 characters)
 const LINK_STRENGTH = 0.08;
 const CENTER_PULL = 0.03;
 const VELOCITY_DECAY = 0.6;
@@ -38,8 +38,8 @@ const ALPHA_DECAY = 0.035;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 /**
- * Nodes start on a spiral around the origin, most-linked first, and hubs feel a stronger centre pull, so the graph
- * opens outward from its busiest chats. Edges reference nodes by index.
+ * The most-linked chat sits at the centre and the rest start on rings around it by link distance; hubs also feel a
+ * stronger centre pull, so the graph opens outward from its busiest chat. Edges reference nodes by index.
  */
 export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): ForceSim {
   const degree = ids.map(() => 0);
@@ -52,10 +52,37 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
   const pull = degree.map((d) => CENTER_PULL * (1 + 2 * (d / maxDegree)));
   // The most-linked chat is held at the centre (unless dragged); the rest arrange around it.
   const hub = ids.findIndex((_, i) => rank.get(i) === 0);
+  // Radial start: the hub's neighbours on the first ring, every other chat one ring further out at the mean angle of
+  // its inner neighbours, so linked chats start side by side and the forces only refine (no edges across the hub).
+  const neighbours = ids.map((): number[] => []);
+  for (const e of edges) {
+    neighbours[e.source]!.push(e.target);
+    neighbours[e.target]!.push(e.source);
+  }
+  const ring = ids.map(() => -1);
+  const queue = hub < 0 ? [] : [hub];
+  if (hub >= 0) ring[hub] = 0;
+  for (let q = 0; q < queue.length; q++) {
+    for (const n of neighbours[queue[q]!]!) if (ring[n] === -1) (ring[n] = ring[queue[q]!]! + 1), queue.push(n);
+  }
+  const outer = Math.max(0, ...ring) + 1; // chats not connected to the hub's group
+  for (const i of [...rank.keys()].sort((a, b) => rank.get(a)! - rank.get(b)!)) if (ring[i] === -1) (ring[i] = outer), queue.push(i);
+  const angle = ids.map(() => 0);
+  const taken = new Map<string, number>();
+  for (const i of queue) {
+    const inner = neighbours[i]!.filter((n) => ring[n]! < ring[i]!);
+    const evenly = queue.filter((n) => ring[n] === ring[i]);
+    let a = inner.length > 0 && ring[i]! > 1
+      ? Math.atan2(inner.reduce((t, n) => t + Math.sin(angle[n]!), 0), inner.reduce((t, n) => t + Math.cos(angle[n]!), 0))
+      : (evenly.indexOf(i) * 2 * Math.PI) / evenly.length + (ring[i]! > 1 ? GOLDEN_ANGLE : 0);
+    const key = `${ring[i]}:${a.toFixed(2)}`;
+    a += (taken.get(key) ?? 0) * 0.5; // chats sharing an angle fan out
+    taken.set(key, (taken.get(key) ?? 0) + 1);
+    angle[i] = a;
+  }
   const nodes: LayoutNode[] = ids.map((id, i) => {
-    const r = i === hub ? 0 : 30 * Math.sqrt(rank.get(i)! + 1);
-    const angle = rank.get(i)! * GOLDEN_ANGLE;
-    return { id, radius: radii[i] ?? 12, x: r * Math.cos(angle), y: r * Math.sin(angle), vx: 0, vy: 0, fx: null, fy: null };
+    const r = ring[i]! * LINK_DISTANCE * 0.8;
+    return { id, radius: radii[i] ?? 12, x: r * Math.cos(angle[i]!), y: r * Math.sin(angle[i]!), vx: 0, vy: 0, fx: null, fy: null };
   });
   let alpha = 1;
 

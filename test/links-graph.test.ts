@@ -31,8 +31,8 @@ test('createSim settles with a linked pair near the spring length', () => {
   assert.ok(ticks < 1000, 'layout should cool down');
   const [a, b, c] = sim.nodes;
   const dist = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
-  // The spring rests at 110 units. Repulsion from c only stretches it a little.
-  assert.ok(dist(a!, b!) > 60 && dist(a!, b!) < 160, `linked pair at ${dist(a!, b!).toFixed(0)}`);
+  // The spring rests at 160 units and label room keeps circles at least 138 apart; repulsion from c stretches it a little.
+  assert.ok(dist(a!, b!) > 130 && dist(a!, b!) < 240, `linked pair at ${dist(a!, b!).toFixed(0)}`);
   assert.ok(Number.isFinite(dist(a!, c!)));
 });
 

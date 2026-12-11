@@ -14,7 +14,7 @@ const TICKS_PER_FRAME = 2;
 const REDUCED_TICKS = 400; // reduced motion: settle fully, no animation
 const DRAG_TICKS = 30; // reduced motion: how far neighbours follow a dragged node per pointer move
 const DRAG_THRESHOLD = 4; // px before a press counts as a drag rather than a click
-const LABEL_MAX = 22;
+const LABEL_MAX = 18;
 const DATE = { year: 'numeric', month: 'short', day: 'numeric' } as const;
 
 interface View {

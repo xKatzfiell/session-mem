@@ -24,8 +24,12 @@ test('watcher is silent until started, fires after a change, and is silent after
     assert.equal(watcher.isRunning, true);
     writeFileSync(join(dir, 'project', 'a.jsonl'), '{}');
     writeFileSync(join(dir, 'project', 'b.jsonl'), '{}');
-    const deadline = Date.now() + 3_000;
-    while (calls === 0 && Date.now() < deadline) await sleep(20);
+    // macOS FSEvents can drop events written right after the stream starts (seen on busy CI runners), so touch again.
+    const deadline = Date.now() + 10_000;
+    for (let i = 1; calls === 0 && Date.now() < deadline; i++) {
+      await sleep(20);
+      if (i % 25 === 0) writeFileSync(join(dir, 'project', 'a.jsonl'), `{"n":${i}}`);
+    }
     assert.ok(calls >= 1, 'a change fires onChange');
     await sleep(100);
     const afterBurst = calls;

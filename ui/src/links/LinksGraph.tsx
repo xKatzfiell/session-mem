@@ -420,7 +420,7 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1 rounded-md border border-hairline bg-surface px-3 py-2 text-12 text-secondary">
+      <div className="pointer-events-none absolute right-3 bottom-14 flex flex-col gap-1 rounded-md border border-hairline bg-surface px-3 py-2 text-12 text-secondary">
         <span className="flex items-center gap-2">
           <svg width="28" height="8" aria-hidden="true">
             <line x1="0" y1="4" x2="28" y2="4" strokeWidth="1.75" className="stroke-accent" />

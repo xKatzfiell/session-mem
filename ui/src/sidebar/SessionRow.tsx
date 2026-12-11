@@ -224,10 +224,11 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
           event.preventDefault();
           openMenu();
         }}
-        className={`relative flex min-w-0 rounded-md ${bulk ? '' : 'touch-pan-y'}`}
+        className={`relative flex min-w-0 overflow-hidden rounded-md ${bulk ? '' : 'touch-pan-y'}`}
       >
         {!bulk && (
-          <div inert={!swipeOpen} className="absolute inset-y-0 right-0 flex overflow-hidden rounded-md">
+          // Hidden while the row is closed: on a narrow sidebar the buttons are wider than the row and would peek out.
+          <div inert={!swipeOpen} className={`absolute inset-y-0 right-0 flex overflow-hidden rounded-md ${x === 0 ? 'invisible' : ''}`}>
             {actions.map((action) => (
               <button
                 key={action.id}

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 export const VIEW_IDS = ['sessions', 'usage', 'settings', 'links'] as const;
 export type View = (typeof VIEW_IDS)[number];
 
+/** Only the first segment picks the view: `#/settings/privacy` is the settings view (its section is read in settings/). */
 export function parseView(hash: string): View {
-  const id = hash.replace(/^#\/?/, '');
-  return (VIEW_IDS as readonly string[]).includes(id) ? (id as View) : 'sessions';
+  const [id] = hash.replace(/^#\/?/, '').split('/');
+  return (VIEW_IDS as readonly string[]).includes(id ?? '') ? (id as View) : 'sessions';
 }
 
 /** Current view and a setter. Unknown or empty hashes fall back to sessions. */

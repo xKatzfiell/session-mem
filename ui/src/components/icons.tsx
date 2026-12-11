@@ -38,3 +38,32 @@ export const IconSidebar = () => (
     <path d="M9 4v16" />
   </Icon>
 );
+export const IconGeneral = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Icon>
+);
+export const IconAgents = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <rect x="5" y="8" width="14" height="11" rx="3" />
+    <path d="M12 4v4M9.5 13h.01M14.5 13h.01" />
+  </Icon>
+);
+export const IconPrivacy = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+  </Icon>
+);
+export const IconPlug = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M9 2v5M15 2v5M7 7h10v3a5 5 0 0 1-10 0V7zM12 15v7" />
+  </Icon>
+);
+export const IconInfo = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </Icon>
+);

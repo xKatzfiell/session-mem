@@ -33,7 +33,7 @@ The full `npm run build` also compiles `src/` and then runs `ui:build`.
 | `src/app/ViewFrame.tsx` | Header and scroll body for the secondary views. |
 | `src/rail/` | Quota rings and their hover card (the rail's bottom stack). |
 | `src/usage/` | Usage view, stacked daily cost chart, number formats. |
-| `src/settings/` | Settings view (agents, duplicates, theme, about) and the `Switch` control. |
+| `src/settings/` | Settings view: own nav and search (`#/settings/<section>`). `model.ts` has the sections and the row type, `sections.tsx` builds each section's cards, `SettingsView.tsx` is the layout, and `Switch` is the control. |
 | `src/links/` | Linked chats view. |
 | `src/app/useSidebarHidden.ts` | Sidebar visibility, `sessionmem_sidebar_hidden`, Cmd/Ctrl+B (ignored on phones). |
 | `src/app/sidebarContext.tsx` | `SidebarProvider` / `useSidebar()`: the shared session list (one request), agent filter, mobile drawer, hidden dialog. |

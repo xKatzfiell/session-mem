@@ -52,8 +52,9 @@ function Shell() {
   return (
     <div className="flex h-dvh overflow-hidden bg-frame">
       <IconRail view={view} onView={go} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
-      {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer. */}
-      {(compact || !sidebarHidden) && <SessionSidebar />}
+      {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer.
+          On wider screens Settings brings its own section list in the sidebar's place. */}
+      {(compact || (!sidebarHidden && view !== 'settings')) && <SessionSidebar />}
       {compact && drawerOpen && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[80] bg-black/50" />}
       <main className="flex min-w-0 flex-1 flex-col bg-canvas">
         <Body />

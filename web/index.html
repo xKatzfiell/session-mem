@@ -555,22 +555,11 @@ button:disabled {
   gap: 4px;
   padding: 6px 7px 5px 7px;
   border-radius: 12px;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-elevated);
+  border: 1px solid transparent;
+  background: none;
   text-align: center;
   width: 66px;
   flex: 0 0 auto;
-  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
-}
-
-.quota-card:hover {
-  background: var(--bg-raised);
-  border-color: var(--border-strong);
-}
-
-.quota-card.active {
-  border-color: var(--primary-fill);
-  background: var(--bg-active);
 }
 
 .quota-ring-box {
@@ -609,42 +598,6 @@ button:disabled {
   justify-content: center;
   pointer-events: none;
 }
-
-.quota-meta {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-
-.quota-name {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.2;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.quota-compact-vals {
-  font-size: 9.5px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.quota-val {
-  font-weight: 650;
-  color: var(--text-secondary);
-}
-
-.quota-val.ok { color: light-dark(#16A34A, #2BD96B); }
-.quota-val.warn { color: light-dark(#D97706, #F5A623); }
-.quota-val.low { color: var(--danger); }
 
 /* Session List */
 .session-list-scroll {
@@ -4001,13 +3954,6 @@ button.group-header:hover {
     return '#FD2F3B';
   }
 
-  function quotaClassFor(pct) {
-    if (pct === null || pct === undefined || Number.isNaN(pct)) return '';
-    if (pct >= 40) return 'ok';
-    if (pct >= 15) return 'warn';
-    return 'low';
-  }
-
   function syncRailActive() {
     const usageActive = !!state.usageOpen;
     const settingsActive = !!state.settingsOpen;
@@ -4103,19 +4049,6 @@ button.group-header:hover {
 
       tipLines.push(freshness);
 
-      // Rail label: lowest remaining % for quota agents; no fake % for local or activity-only rings
-      let valHtml;
-      if (q.kind === 'local') {
-        valHtml = '<span class="quota-val">local</span>';
-      } else if (isQuota) {
-        const lowRem = [dRem, wRem].filter(v => v !== null);
-        const low = lowRem.length > 0 ? Math.min(...lowRem) : null;
-        valHtml = low === null
-          ? '<span class="quota-val">—</span>'
-          : '<span class="quota-val ' + quotaClassFor(low) + '">' + Math.round(low) + '%</span>';
-      } else {
-        valHtml = '<span class="quota-val">24h: ' + dSess + '</span>';
-      }
       const tipText = tipLines.join('\n');
 
       const active = state.selectedTool === q.tool;
@@ -4130,9 +4063,6 @@ button.group-header:hover {
               innerArc +
             '</svg>' +
             '<div class="quota-ring-center">' + toolIconSvg(q.tool, 15) + '</div>' +
-          '</div>' +
-          '<div class="quota-meta">' +
-            '<div class="quota-compact-vals">' + valHtml + '</div>' +
           '</div>' +
         '</button>'
       );

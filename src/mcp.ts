@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { AI_TOOL_INFO, AI_TOOLS, DISTANT_PAST, type AITool, type Message, type Session } from './models.ts';
 import { shortHome } from './install.ts';
 import { redact } from './redact.ts';
-import { indexRanks, searchKey, type SearchIndex, type SearchRanks } from './search-index.ts';
+import { fold, indexRanks, normalizeTerms, searchKey, type SearchHits, type SearchIndex } from './search-index.ts';
 
 export const SERVER_NAME = 'sessionmem';
 export const SERVER_VERSION = '2.0.0-alpha.0';
@@ -73,7 +73,7 @@ export interface McpDeps {
   /** Non-blocking self-start of the local worker, run once when stdio starts (`mcp` command). */
   startWorker?(): void;
   /** FTS5 index for sessions_search. Omitted or failing means the in-memory scan. */
-  search?: Pick<SearchIndex, 'sync' | 'query'> & Partial<Pick<SearchIndex, 'close'>>;
+  search?: Pick<SearchIndex, 'sync' | 'search'> & Partial<Pick<SearchIndex, 'close'>>;
 }
 
 export interface McpServerOptions {
@@ -486,8 +486,8 @@ export class McpServer {
     return toolResult(lines.join('\n'));
   }
 
-  /** Syncs the index from `loaded` (titles as shown), then returns its ranks. `undefined` means scan in memory. */
-  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[]): SearchRanks | undefined {
+  /** Syncs the index from `loaded` (titles as shown), then returns its hits. `undefined` means scan in memory. */
+  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[]): SearchHits | undefined {
     const index = this.deps.search;
     if (index === undefined) return undefined;
     try {
@@ -501,7 +501,7 @@ export class McpServer {
   private async runSessionsSearch(args: Args): Promise<Record<string, unknown>> {
     const rawQuery = (strArg(args.query) ?? '').trim();
     if (!rawQuery) return toolResult("Missing required parameter 'query'.", true);
-    const terms = rawQuery.split(/\s+/).map((t) => t.toLowerCase()).filter(Boolean);
+    const terms = normalizeTerms(rawQuery);
     if (terms.length === 0) return toolResult('Query must contain at least one search term.', true);
 
     const rawTool = strArg(args.tool);
@@ -515,27 +515,38 @@ export class McpServer {
     const { sessions, titles, loaded } = await this.cache.snapshot();
     const home = this.deps.homeDir;
     // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
-    const ranks = this.searchRanks(loaded, titles, terms);
-    const pool = ranks === undefined ? sessions : sessions.filter((s) => ranks.has(searchKey(s)));
+    const indexed = this.searchRanks(loaded, titles, terms);
+    const pool = indexed === undefined ? sessions : sessions.filter((s) => indexed.ranks.has(searchKey(s)));
 
+    interface Candidate {
+      session: Session;
+      title: string;
+      score: number;
+      matched: number;
+      matchedIndex: number | undefined;
+      matchedRole: string;
+      matchedText: string;
+    }
     interface SearchHit {
       session: Session;
       title: string;
       score: number;
+      matched: number;
       matchedIndex: number | undefined;
       snippet: string;
     }
 
-    const hits: SearchHit[] = [];
+    // Every candidate is scored first, so the scan can tell whether any session had all terms (AND).
+    const candidates: Candidate[] = [];
     for (const s of pool) {
       if (toolFilter !== undefined && s.tool !== toolFilter) continue;
       if (projectFilter && !s.cwd.toLowerCase().includes(projectFilter)) continue;
 
       const title = displayTitle(titles, s);
       const visible = s.messages.filter((m) => !m.isInjected);
-      const titleLower = title.toLowerCase();
-      const cwdLower = s.cwd.toLowerCase();
-      const idLower = s.sessionId.toLowerCase();
+      const titleLower = fold(title);
+      const cwdLower = fold(s.cwd);
+      const idLower = fold(s.sessionId);
 
       const matchedTerms = new Set<string>();
       let score = 0;
@@ -551,9 +562,10 @@ export class McpServer {
 
       let bestIndex: number | undefined;
       let bestScore = 0;
+      let bestRole = '';
       let bestText = '';
       visible.forEach((msg, idx) => {
-        const lower = msg.text.toLowerCase();
+        const lower = fold(msg.text);
         let hitCount = 0;
         for (const term of terms) {
           if (lower.includes(term)) {
@@ -564,45 +576,52 @@ export class McpServer {
         if (hitCount > bestScore) {
           bestScore = hitCount;
           bestIndex = idx;
+          bestRole = msg.role;
           bestText = redact(msg.text);
         }
       });
 
-      if (ranks !== undefined) {
-        score = ranks.get(searchKey(s)) ?? 0;
+      // The index already scored the candidate (weighted bm25), so the in-memory bonuses only apply without it.
+      if (indexed !== undefined) {
+        score = indexed.ranks.get(searchKey(s)) ?? 0;
       } else {
-        // The distinct-term set is compared with the raw term list, so a repeated word never matches.
-        // Kept as-is for parity.
-        if (matchedTerms.size !== terms.length) continue;
         score += bestScore * 4;
       }
-
-      let snippet: string;
-      if (bestIndex !== undefined) {
-        const msg = visible[bestIndex];
-        const trimmedCount = charCount(bestText.trim());
-        snippet = `#${bestIndex} (${msg.role}) [${trimmedCount} chars]: ${extractSnippet(bestText, terms, 190)}`;
-      } else {
-        snippet = '(matched title/folder)';
-      }
-      hits.push({ session: s, title, score, matchedIndex: bestIndex, snippet });
+      candidates.push({ session: s, title, score, matched: matchedTerms.size, matchedIndex: bestIndex, matchedRole: bestRole, matchedText: bestText });
     }
 
+    // AND unless no session had every term, then OR: the index decides for itself, the scan checks its own candidates.
+    const orMode = indexed !== undefined ? indexed.or : !candidates.some((c) => c.matched === terms.length);
+    const hits = candidates
+      // The index's AND set is trusted as-is; the in-memory AND needs every term itself.
+      .filter((c) => (indexed !== undefined && !orMode) || (orMode ? c.matched > 0 : c.matched === terms.length))
+      .map((c): SearchHit => {
+        const snippet = c.matchedIndex !== undefined
+          ? `#${c.matchedIndex} (${c.matchedRole}) [${charCount(c.matchedText.trim())} chars]: ${extractSnippet(c.matchedText, terms, 190)}`
+          : '(matched title/folder)';
+        return { session: c.session, title: c.title, score: c.score, matched: c.matched, matchedIndex: c.matchedIndex, snippet };
+      });
+
     hits.sort((a, b) => {
+      if (orMode && a.matched !== b.matched) return b.matched - a.matched;
       if (a.score !== b.score) return b.score - a.score;
       return b.session.modified.getTime() - a.session.modified.getTime();
     });
-    if (hits.length === 0) return toolResult(`No sessions matched '${rawQuery}'.`);
+    if (hits.length === 0) {
+      const closest = closestTitles(sessions, titles, terms);
+      return toolResult(`No sessions matched '${rawQuery}'.${closest}`);
+    }
 
     const top = hits.slice(0, limit);
-    const lines: string[] = [`Search '${rawQuery}': showing ${top.length} of ${hits.length} matching sessions`];
+    const header = orMode ? ` (no session had all ${terms.length} terms; OR fallback, ranked by terms matched)` : '';
+    const lines: string[] = [`Search '${rawQuery}'${header}: showing ${top.length} of ${hits.length} matching sessions`];
     let totalContextBudget = 24_000;
     for (const hit of top) {
       const s = hit.session;
       const cwd = s.cwd ? shortCwd(s.cwd, home) : '-';
       const date = formatCompactDate(s.modified);
       lines.push(`- ${s.id} | ${s.tool} | ${hit.title} | ${cwd} | ${date} | ${s.visibleMessageCount} msgs`);
-      lines.push(`  match: ${hit.snippet}`);
+      lines.push(`  match: ${hit.snippet}${orMode ? ` [matched ${hit.matched} of ${terms.length} terms]` : ''}`);
 
       if (contextMessages > 0 && totalContextBudget > 120) {
         const visible = s.messages.filter((m) => !m.isInjected);
@@ -879,11 +898,23 @@ function renderInlineTurnPreview(
 }
 
 /** extractSnippet: collapsed text, a ~190 char window starting 50 chars before the first hit. */
+/** Titles of up to 3 sessions sharing the most query words (prefix match), else the most recent ones. */
+function closestTitles(sessions: Session[], titles: McpTitles, terms: string[]): string {
+  const ranked = sessions.map((s) => {
+    const words = fold(displayTitle(titles, s)).split(/[^\p{L}\p{N}]+/u);
+    const shared = terms.filter((term) => words.some((w) => w.startsWith(term))).length;
+    return { s, shared };
+  });
+  ranked.sort((a, b) => b.shared - a.shared || b.s.modified.getTime() - a.s.modified.getTime());
+  const picked = ranked.slice(0, 3).map(({ s }) => `"${displayTitle(titles, s).slice(0, 60)}"`);
+  return picked.length > 0 ? ` Closest: ${picked.join(', ')}` : '';
+}
+
 function extractSnippet(text: string, terms: string[], maxLength: number): string {
   const collapsed = collapseWhitespace(text);
   const collapsedGraphemes = graphemes(collapsed);
   if (collapsedGraphemes.length <= maxLength) return collapsed;
-  const lower = collapsed.toLowerCase();
+  const lower = fold(collapsed);
   let firstHit: number | undefined;
   for (const term of terms) {
     const at = lower.indexOf(term);

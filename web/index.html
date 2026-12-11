@@ -2984,7 +2984,7 @@ button:disabled {
   const TOOL_ICON_CONFIG = {
     claude: { single: 'claude' },
     codex: { single: 'codex' },
-    gemini: { single: 'gemini' },
+    gemini: { single: 'antigravity' },
     openbot: { dark: 'openbot-dark', light: 'openbot-light' },
     copilot: { dark: 'copilot-dark', light: 'copilot-light' },
     opencode: { dark: 'opencode-dark', light: 'opencode-light' },
@@ -5057,7 +5057,9 @@ button:disabled {
     const card = e.target.closest('[data-quota-tool]');
     if (!card) return;
     const tool = card.getAttribute('data-quota-tool') || '';
-    setAgentFilter(state.selectedTool === tool ? '' : tool);
+    // Rail icons open that agent's token usage, not just a sidebar filter
+    if (state.selectedTool !== tool) setAgentFilter(tool);
+    openUsageView();
   });
 
   el.railSessionsBtn.addEventListener('click', () => {

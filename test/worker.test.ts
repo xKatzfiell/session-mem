@@ -708,10 +708,6 @@ test('icons serve PNG bytes without auth; unknown or traversal names give 404', 
       assert.equal(res.headers['cache-control'], 'public, max-age=86400');
       assert.deepEqual([...res.raw.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
     }
-    // The UI requests the Antigravity icon as gemini.png (tool id); it must load, not 404.
-    const gemini = await send(h.port, { path: '/icons/gemini.png' });
-    assert.equal(gemini.status, 200);
-    assert.deepEqual(gemini.raw, (await send(h.port, { path: '/icons/antigravity.png' })).raw);
     assert.equal((await send(h.port, { path: '/icons/constructor.png' })).status, 404);
     assert.equal((await send(h.port, { path: '/icons/does-not-exist.png' })).status, 404);
     assert.equal((await send(h.port, { path: '/icons/..%2F..%2Fsecret.png' })).status, 404);

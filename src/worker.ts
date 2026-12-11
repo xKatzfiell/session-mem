@@ -141,7 +141,6 @@ const UI_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src
   + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 /** Icon names the UI requests that differ from the bundled file name. */
-const ICON_ALIASES: Readonly<Record<string, string>> = { gemini: 'antigravity' };
 
 // MARK: - Security primitives (WorkerSecurity)
 
@@ -744,8 +743,7 @@ export class WorkerServer {
   /** Only `[A-Za-z0-9_-]` names are looked up, so a request cannot reach another file. */
   private iconBytes(requested: string): Buffer | undefined {
     if (!/^[A-Za-z0-9_-]+$/.test(requested)) return undefined;
-    // The UI asks for the gemini tool's icon by tool id; the bundled file is antigravity.png.
-    const name = Object.hasOwn(ICON_ALIASES, requested) ? ICON_ALIASES[requested] : requested;
+    const name = requested;
     if (!this.iconCache.has(name)) {
       try {
         this.iconCache.set(name, readFileSync(join(this.webDir, 'icons', `${name}.png`)));

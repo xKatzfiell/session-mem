@@ -701,7 +701,7 @@ test('the bundled web/index.html is served by default and contains no session da
 test('icons serve PNG bytes without auth; unknown or traversal names give 404', async () => {
   const h = await startHarness();
   try {
-    for (const name of ['claude', 'codex', 'antigravity', 'openbot-dark', 'opencode-dark', 'pi', 'hermes-dark']) {
+    for (const name of ['claude', 'codex', 'antigravity', 'openbot', 'opencode-dark', 'pi', 'hermes-dark']) {
       const res = await send(h.port, { path: `/icons/${name}.png` });
       assert.equal(res.status, 200, name);
       assert.match(String(res.headers['content-type']), /image\/png/);

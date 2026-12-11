@@ -1,5 +1,5 @@
 {
-  "name": "sessionmem",
+  "name": "session-mem",
   "version": "2.0.0-alpha.0",
   "description": "Read, search, resume and transfer sessions from local AI coding agents",
   "license": "MIT",

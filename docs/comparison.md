@@ -44,7 +44,7 @@ Claims about SessionMem come from this repository. The code file is named in eac
 | Telemetry | None. No outbound requests in the source (`src/`) | On by default, PostHog, opt-out with `npx claude-mem telemetry disable` or `DO_NOT_TRACK` | claude-mem: telemetry, intro and "What is collected" |
 | Cloud | None | Optional Cloud Sync, optional sign-in, optional paid observer | claude-mem: README "Quick Start" and "Cloud Sync" link |
 | License | MIT (`LICENSE`) | Apache-2.0 | claude-mem: `LICENSE`, `package` `license` |
-| Maturity | `2.0.0-alpha.0`, not on npm yet | `17.3.5`, published to npm, documentation site | package and README |
+| Maturity | `2.0.0-alpha.0`, on npm as `session-mem` | `17.3.5`, published to npm, documentation site | package and README |
 
 ## Scope: which agents
 
@@ -122,18 +122,18 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 
 **claude-mem.** `npx claude-mem install` finds the agents on the machine, installs hooks and a launcher, prepares Bun and uv, starts a worker and asks for a provider and optional sign-in (README, Quick Start and "System Requirements"). The installer also asks about telemetry. Installing the npm package with `npm install -g` gives only the SDK and does not register the hooks (README note).
 
-**SessionMem.** `npm i -g ./sessionmem-<version>.tgz`, then `sessionmem install`. That adds one MCP entry per agent and, only if you ask, a SessionStart hook (`src/install.ts`, `src/cli.ts`). `sessionmem uninstall` removes those entries.
+**SessionMem.** `npx session-mem install` (or `npm i -g session-mem`, then `sessionmem install`). That adds one MCP entry per agent and, only if you ask, a SessionStart hook (`src/install.ts`, `src/cli.ts`). `sessionmem uninstall` removes those entries.
 
 ## Platforms and CI
 
 **claude-mem.** The README has a Windows setup section, and the hooks run a `claude-mem` launcher (README, "Windows Setup Notes"). The fetched `ci.yml` has two jobs, both on `ubuntu-latest`, with Node 20 and Bun 1.4.4. I did not find a macOS or Windows CI job in the fetched files, so I cannot confirm its cross-platform test coverage.
 
-**SessionMem.** CI runs typecheck, tests, build and a CLI smoke test on macOS 15, Ubuntu 24.04 and Windows, with Node 22 and 24 (`.github/workflows/ci.yml`). The package is not on npm, and it is in alpha.
+**SessionMem.** CI runs typecheck, tests, build and a CLI smoke test on macOS 15, Ubuntu 24.04 and Windows, with Node 22 and 24 (`.github/workflows/ci.yml`). The package is on npm as `session-mem`, and it is in alpha.
 
 ## Maturity and project
 
 - **claude-mem** is at version 17.3.5 (package), is Apache-2.0 (LICENSE), has a documentation site, Discord and a published npm package. The README also shows star-history images, but the fetched files contain no star count, so no number is given here.
-- **SessionMem** is `2.0.0-alpha.0`, MIT licensed, not yet on npm.
+- **SessionMem** is `2.0.0-alpha.0`, MIT licensed, on npm as `session-mem`.
 
 ## When claude-mem is the better choice
 
@@ -161,7 +161,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 - No semantic search and no summaries. Search is keyword and stem based.
 - No automatic injection into new sessions, except the opt-in Claude Code SessionStart hook.
 - The MCP server is read-only. Agents cannot save notes through it.
-- Alpha release, not on npm yet.
+- Alpha release.
 - The UI's CSP allows same-origin scripts and styles only, so there is no inline code.
 
 ## Not verified

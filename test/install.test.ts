@@ -240,3 +240,24 @@ test('resolveMcpLaunch registers absolute node + cli script (works without node 
   assert.ok(existsSync(launch.args[0]!));
   assert.equal(launch.args[1], 'mcp');
 });
+
+test('stableScript copies a package run from the npx cache to a stable folder', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { stableScript } = await import('../src/install.ts');
+  const base = mkdtempSync(join(tmpdir(), 'sm-npx-'));
+  const pkg = join(base, '_npx', 'abc123', 'node_modules', 'session-mem');
+  mkdirSync(join(pkg, 'dist'), { recursive: true });
+  mkdirSync(join(pkg, 'web'), { recursive: true });
+  writeFileSync(join(pkg, 'package.json'), '{"name":"session-mem"}');
+  writeFileSync(join(pkg, 'dist', 'cli.js'), '// cli');
+  writeFileSync(join(pkg, 'web', 'index.html'), 'ui');
+  const app = join(base, 'support', 'app');
+  const script = stableScript(join(pkg, 'dist', 'cli.js'), app);
+  assert.equal(script, join(app, 'dist', 'cli.js'));
+  assert.equal(readFileSync(script, 'utf8'), '// cli');
+  assert.ok(existsSync(join(app, 'web', 'index.html')) && existsSync(join(app, 'package.json')));
+  const global = join(base, 'lib', 'node_modules', 'session-mem', 'dist', 'cli.js');
+  assert.equal(stableScript(global, app), global);
+});

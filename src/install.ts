@@ -4,11 +4,11 @@
 // Every write touches only the `sessionmem` entry (and strips an old marker-wrapped rule block). Other keys,
 // servers and prose are preserved. Config paths are injectable so tests use temp files only.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AI_TOOL_INFO, type AITool } from './models.ts';
-import { agentStorageRoots, currentContext, type PlatformContext } from './platform.ts';
+import { agentStorageRoots, currentContext, supportDir, type PlatformContext } from './platform.ts';
 import { resolveCLI, sq } from './launcher.ts';
 import { defaultClaudeSettingsPath } from './quota.ts';
 
@@ -89,8 +89,22 @@ export function resolveMcpLaunch(node: string = process.execPath, script: string
   return { command: node, args: [script, 'mcp'] };
 }
 
+let stableCli: string | undefined;
 function cliScriptPath(): string {
-  return fileURLToPath(import.meta.url).replace(/install\.(ts|js)$/, 'cli.$1');
+  stableCli ??= stableScript(fileURLToPath(import.meta.url).replace(/install\.(ts|js)$/, 'cli.$1'), join(supportDir(currentContext()), 'app'));
+  return stableCli;
+}
+
+/**
+ * `npx session-mem install` runs from npm's npx cache, which npm may clear; agents would then point at a missing
+ * file. So a script inside a `_npx` folder is first copied (package.json, dist, web; no runtime deps) to `appDir`.
+ */
+export function stableScript(script: string, appDir: string): string {
+  if (!/[\\/]_npx[\\/]/.test(script)) return script;
+  const root = dirname(dirname(script));
+  rmSync(appDir, { recursive: true, force: true });
+  for (const part of ['package.json', 'dist', 'web']) cpSync(join(root, part), join(appDir, part), { recursive: true });
+  return join(appDir, basename(dirname(script)), basename(script));
 }
 
 /** MCPClientApp.isConfigOrAgentPresent: a config file exists, or the agent is installed. */

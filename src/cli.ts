@@ -347,10 +347,11 @@ async function serve(options: ServeOptions, wiring: CliWiring): Promise<number> 
   const p = paths(ctx);
   const loc = sessionLocations(ctx);
   const deps = wiring.workerDeps(ctx.homeDir);
+  const token = persistentToken(join(p.supportDir, 'worker-token'));
   const server = new WorkerServer(
     {
       port: options.port,
-      token: persistentToken(join(p.supportDir, 'worker-token')),
+      token,
       version: SERVER_VERSION,
       homeDir: ctx.homeDir,
       watch: { roots: watchedRoots(loc), files: [p.titlesPath, p.claudeQuotaPath] },
@@ -361,6 +362,13 @@ async function serve(options: ServeOptions, wiring: CliWiring): Promise<number> 
   try {
     await server.start();
   } catch (error) {
+    // The MCP server starts the same worker in the background, so the port is often already ours: just hand out its link.
+    const url = `http://127.0.0.1:${options.port}/?token=${token}`;
+    if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await isOurWorker(options.port, token))) {
+      writeStderr(`SessionMem is already running: ${url}\n`);
+      if (!options.noOpen) await openBrowser(url);
+      return 0;
+    }
     writeStderr(`sessionmem serve: ${error instanceof Error ? error.message : String(error)}\n`);
     return 1;
   }
@@ -384,6 +392,19 @@ async function serve(options: ServeOptions, wiring: CliWiring): Promise<number> 
   await server.stop();
   removeWorkerState(p.workerStatePath, pid);
   return 0;
+}
+
+/** True when the SessionMem worker on this port accepts our token. */
+async function isOurWorker(port: number, token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(1500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function readStdinSafe(): Promise<string> {

@@ -40,7 +40,7 @@ jobs:
           mkdir -p dist-release
           npm pack --pack-destination dist-release
           # Stable name so releases/latest/download/sessionmem.tgz always points at the newest build.
-          cp dist-release/sessionmem-*.tgz dist-release/sessionmem.tgz
+          cp dist-release/session-mem-*.tgz dist-release/sessionmem.tgz
           (cd dist-release && sha256sum *.tgz > SHA256SUMS.txt)
 
       # Optional: publish to the public npm registry. Disabled until the owner

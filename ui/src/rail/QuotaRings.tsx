@@ -13,14 +13,12 @@ const C_INNER = 2 * Math.PI * R_INNER;
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
-/** Remaining-quota colour: green from 40%, amber from 15%, red below. Same thresholds as the legacy rings. */
-function quotaColor(pct: number): string {
-  if (pct >= 40) return 'var(--color-live-green)';
-  if (pct >= 15) return 'var(--color-live-amber)';
-  return 'var(--color-danger)';
-}
-
 const toolColor = (tool: string) => `var(--color-tool-${tool}, var(--color-accent))`;
+
+/** Below this much quota left the ring turns neon red, so the one running out stands out from the rest. */
+const LOW_PCT = 15;
+const quotaColor = (pct: number, tool: string) => (pct < LOW_PCT ? 'var(--color-danger)' : toolColor(tool));
+const lowGlow = (pct: number | null) => (pct !== null && pct < LOW_PCT ? 'drop-shadow(0 0 2.5px var(--color-danger))' : undefined);
 
 /** Activity arc length for agents without a quota: scales with sessions, with a visible minimum. */
 const activityPct = (sessions: number, perSession: number) => Math.min(100, Math.max(12, sessions * perSession));
@@ -60,8 +58,8 @@ function QuotaRing({ quota: q, onOpenUsage }: { quota: ProviderQuota; onOpenUsag
   // Quota agents show remaining %; activity-only agents show sessions (outer = week, inner = day).
   const outerPct = isQuota ? wRem : wSess > 0 ? activityPct(wSess, 10) : null;
   const innerPct = isQuota ? dRem : dSess > 0 ? activityPct(dSess, 20) : null;
-  const outerStroke = isQuota && wRem !== null ? quotaColor(wRem) : toolColor(q.tool);
-  const innerStroke = isQuota && dRem !== null ? quotaColor(dRem) : toolColor(q.tool);
+  const outerStroke = isQuota && wRem !== null ? quotaColor(wRem, q.tool) : toolColor(q.tool);
+  const innerStroke = isQuota && dRem !== null ? quotaColor(dRem, q.tool) : toolColor(q.tool);
 
   let summary: string;
   if (q.kind === 'local') summary = 'local runtime';
@@ -105,7 +103,7 @@ function QuotaRing({ quota: q, onOpenUsage }: { quota: ProviderQuota; onOpenUsag
               strokeLinecap="round"
               strokeDasharray={C_OUTER}
               strokeDashoffset={C_OUTER * (1 - outerPct / 100)}
-              style={{ stroke: outerStroke, opacity: isQuota ? 1 : 0.55 }}
+              style={{ stroke: outerStroke, opacity: isQuota ? 1 : 0.55, filter: isQuota ? lowGlow(wRem) : undefined }}
             />
           )}
           <circle cx="21" cy="21" r={R_INNER} fill="none" strokeWidth={STROKE} className="stroke-strong" />
@@ -119,7 +117,7 @@ function QuotaRing({ quota: q, onOpenUsage }: { quota: ProviderQuota; onOpenUsag
               strokeLinecap="round"
               strokeDasharray={C_INNER}
               strokeDashoffset={C_INNER * (1 - innerPct / 100)}
-              style={{ stroke: innerStroke, opacity: isQuota ? 1 : 0.85 }}
+              style={{ stroke: innerStroke, opacity: isQuota ? 1 : 0.85, filter: isQuota ? lowGlow(dRem) : undefined }}
             />
           )}
         </svg>
@@ -179,7 +177,7 @@ function QuotaCard({ quota: q }: { quota: ProviderQuota }) {
             return (
               <Row key={fallback} label={windowName(w, fallback)}>
                 <span className="relative block h-1.5 overflow-hidden rounded-pill bg-active">
-                  <span className="absolute inset-y-0 left-0 rounded-pill" style={{ width: `${rem}%`, background: quotaColor(rem) }} />
+                  <span className="absolute inset-y-0 left-0 rounded-pill" style={{ width: `${rem}%`, background: quotaColor(rem, q.tool) }} />
                 </span>
                 <span className="whitespace-nowrap text-right font-semibold tabular-nums">{Math.round(rem)}% left</span>
                 <span className="whitespace-nowrap text-right text-secondary">{w.resetsInText ?? ''}</span>

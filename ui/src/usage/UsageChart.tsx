@@ -37,11 +37,16 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
   const barW = Math.min(BAR_MAX, Math.max(BAR_MIN, slot * 0.6));
   const labelEvery = n <= 10 ? 1 : n <= 35 ? 4 : 10;
   const [hover, setHover] = useState<number | null>(null);
+  const [pointer, setPointer] = useState<Pointer | null>(null);
   const hovered = hover === null ? undefined : daily[hover];
 
   return (
     <div className="relative">
       <svg
+        onPointerMove={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          setPointer({ x: event.clientX - box.left, y: event.clientY - box.top, w: box.width, h: box.height });
+        }}
         onPointerLeave={() => setHover(null)}
         role="img"
         aria-label={`Daily cost for ${daily.length} days, ${formatUSD(total)} in total. Use View daily data for exact values.`}
@@ -103,16 +108,7 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
           );
         })}
       </svg>
-      {hovered && hover !== null && (
-        <DayCard
-          day={hovered}
-          series={series}
-          // Beside the highlighted column, flipped to its left in the right half so it never leaves the chart.
-          leftPct={((PAD_L + (hover + 1) * slot) / W) * 100}
-          rightPct={((W - PAD_L - hover * slot) / W) * 100}
-          flip={hover >= n / 2}
-        />
-      )}
+      {hovered && pointer && <DayCard day={hovered} series={series} pointer={pointer} />}
       {series.length >= 2 && (
         <ul aria-label="Agents in chart" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-12 text-secondary">
           {series.map((s) => (
@@ -127,14 +123,28 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
   );
 }
 
-function DayCard({ day, series, leftPct, rightPct, flip }: { day: DailyUsagePoint; series: ChartSeries[]; leftPct: number; rightPct: number; flip: boolean }) {
+interface Pointer {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const GAP = 14;
+
+/** Follows the pointer below-right of it, flipping left or up in the far half so it stays inside the chart. */
+function DayCard({ day, series, pointer: p }: { day: DailyUsagePoint; series: ChartSeries[]; pointer: Pointer }) {
   const [year, month, date] = day.dateKey.split('-').map(Number);
   const title = new Date(year!, month! - 1, date!).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-6 z-10 min-w-44 rounded-lg border border-hairline bg-canvas p-3 text-12 shadow-lg"
-      style={flip ? { right: `calc(${rightPct}% + 8px)` } : { left: `calc(${leftPct}% + 8px)` }}
+      className="pointer-events-none absolute top-0 left-0 z-10 min-w-44 rounded-lg border border-hairline bg-canvas/75 p-3 text-12 shadow-lg backdrop-blur-md"
+      style={{
+        transform:
+          `translate(${p.x > p.w / 2 ? `calc(${p.x - GAP}px - 100%)` : `${p.x + GAP}px`}, ` +
+          `${p.y > p.h / 2 ? `calc(${p.y - GAP}px - 100%)` : `${p.y + GAP}px`})`,
+      }}
     >
       <p className="mb-2 font-semibold text-primary">{title}</p>
       <ul className="flex flex-col gap-1.5">

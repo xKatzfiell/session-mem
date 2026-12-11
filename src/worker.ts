@@ -148,11 +148,11 @@ const USAGE_CACHE_MS = 30_000;
 const DEFAULT_HEARTBEAT_MS = 45_000;
 const MAX_SSE_BUFFER_BYTES = 1_048_576;
 
-/** React UI (`web/app/`): only same-origin script and style files, so no inline code. */
+/** React UI at `/app` (`web/app/`): only same-origin script and style files, so no inline code. */
 const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
   + "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; "
   + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-/** Single-file legacy UI at `/legacy` (inline script and style). Delete with `web/index.html`. */
+/** Single-file legacy UI at `/` (inline script and style). Delete with `web/index.html`. */
 const LEGACY_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
   + "img-src 'self' data:; connect-src 'self'; font-src 'none'; object-src 'none'; "
   + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -698,17 +698,18 @@ export class WorkerServer {
   private async route(request: ParsedRequest): Promise<WorkerResponse> {
     const { method, path } = request;
 
-    if (path === '/' || path === '/index.html' || path === '/legacy') {
+    // shortcut: legacy UI at / until the React port reaches parity; then swap
+    if (path === '/' || path === '/index.html' || path === '/app') {
       if (method !== 'GET') return METHOD_NOT_ALLOWED();
-      const legacy = path === '/legacy';
-      const html = legacy ? this.webFile('index.html') : this.appIndex();
+      const app = path === '/app';
+      const html = app ? this.webFile('app/index.html') : this.legacyIndex();
       if (!html) return errorResponse(503, 'Service Unavailable', 'UI not built: run npm run build');
       return {
         status: 200,
         reason: 'OK',
         contentType: 'text/html; charset=utf-8',
         headers: { 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' },
-        csp: legacy ? LEGACY_CSP : APP_CSP,
+        csp: app ? APP_CSP : LEGACY_CSP,
         body: html,
       };
     }
@@ -797,10 +798,10 @@ export class WorkerServer {
     return errorResponse(404, 'Not Found', 'API endpoint not found');
   }
 
-  /** The React app's `index.html` (tests may override it with `webUIHtml`). */
-  private appIndex(): Buffer | undefined {
+  /** The legacy single-file `index.html` (tests may override it with `webUIHtml`). */
+  private legacyIndex(): Buffer | undefined {
     if (this.config.webUIHtml !== undefined) return Buffer.from(this.config.webUIHtml, 'utf8');
-    return this.webFile('app/index.html');
+    return this.webFile('index.html');
   }
 
   /** Reads a file under `web/` once. Callers pass only fixed or validated relative paths. */

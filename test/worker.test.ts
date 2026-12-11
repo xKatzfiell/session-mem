@@ -702,23 +702,23 @@ test('root serves the UI with the security headers and no session data', async (
   }
 });
 
-test('the React UI CSP allows only same-origin scripts, styles and fetch/SSE; the legacy UI keeps its inline CSP', async () => {
+test('the React UI CSP allows only same-origin scripts, styles and fetch/SSE; the legacy UI at / keeps its inline CSP', async () => {
   const h = await startHarness();
   try {
-    const csp = String((await send(h.port, { path: '/' })).headers['content-security-policy']);
+    const csp = String((await send(h.port, { path: '/app' })).headers['content-security-policy']);
     assert.equal(
       csp,
       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
         + "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
-    const legacy = String((await send(h.port, { path: '/legacy' })).headers['content-security-policy']);
+    const legacy = String((await send(h.port, { path: '/' })).headers['content-security-policy']);
     assert.match(legacy, /script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'/);
   } finally {
     await h.stop();
   }
 });
 
-test('the React build is served from web/app with hashed assets, and the legacy page at /legacy', async () => {
+test('the React build is served at /app with hashed assets, and the legacy page at /', async () => {
   const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
   tmpRoots.push(webDir);
   mkdirSync(join(webDir, 'app', 'assets'), { recursive: true });
@@ -732,7 +732,7 @@ test('the React build is served from web/app with hashed assets, and the legacy 
   await server.start();
   try {
     const port = server.boundPort;
-    const app = await send(port, { path: '/' });
+    const app = await send(port, { path: '/app' });
     assert.equal(app.status, 200);
     assert.match(app.body, /<title>app<\/title>/);
     assert.match(String(app.headers['content-security-policy']), /script-src 'self';/);
@@ -747,15 +747,16 @@ test('the React build is served from web/app with hashed assets, and the legacy 
       assert.equal((await send(port, { path: bad })).status, 404, bad);
     }
 
-    const legacy = await send(port, { path: '/legacy' });
+    const legacy = await send(port, { path: '/' });
     assert.equal(legacy.status, 200);
     assert.match(legacy.body, /<title>legacy<\/title>/);
+    assert.equal((await send(port, { path: '/legacy' })).status, 404);
   } finally {
     await server.stop();
   }
 });
 
-test('without a React build, / answers 503 with a hint and the legacy UI still works', async () => {
+test('without a React build, /app answers 503 with a hint and the legacy UI at / still works', async () => {
   const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
   tmpRoots.push(webDir);
   writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title>');
@@ -763,10 +764,10 @@ test('without a React build, / answers 503 with a hint and the legacy UI still w
   const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', webDir, watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
   await server.start();
   try {
-    const res = await send(server.boundPort, { path: '/' });
+    const res = await send(server.boundPort, { path: '/app' });
     assert.equal(res.status, 503);
     assert.match(res.body, /npm run build/);
-    assert.equal((await send(server.boundPort, { path: '/legacy' })).status, 200);
+    assert.equal((await send(server.boundPort, { path: '/' })).status, 200);
   } finally {
     await server.stop();
   }

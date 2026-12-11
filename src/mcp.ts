@@ -18,7 +18,7 @@ export const DEFAULT_CACHE_TTL_MS = 12_000;
 
 /** Default preferences and the safe ceiling for one sessions_read call (~12K tokens). */
 export const DEFAULT_MCP_PER_MESSAGE_MAX_CHARS = 6_000;
-export const DEFAULT_MCP_MAX_CHARS = 16_000;
+export const DEFAULT_MCP_MAX_CHARS = 12_000;
 export const HARD_MAX_MCP_CHARS = 48_000;
 
 export const SERVER_INSTRUCTIONS = [
@@ -451,9 +451,9 @@ export class McpServer {
     }
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
     const pinnedOnly = boolArg(args.pinned_only) ?? false;
-    const limit = clamp(intArg(args.limit) ?? 15, 1, 50);
+    const limit = clamp(intArg(args.limit) ?? 8, 1, 50);
     const previewMessages = clamp(intArg(args.preview_messages) ?? 0, 0, 6);
-    const previewMaxChars = clamp(intArg(args.preview_max_chars) ?? 2_400, 400, 12_000);
+    const previewMaxChars = clamp(intArg(args.preview_max_chars) ?? 1_200, 400, 12_000);
 
     const matching = sessions.filter((s) => {
       if (toolFilter !== undefined && s.tool !== toolFilter) return false;
@@ -509,9 +509,9 @@ export class McpServer {
     const toolFilter = parseTool(args.tool);
     if (rawTool && toolFilter === undefined) return toolResult(`Unknown agent '${rawTool}'.`, true);
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
-    const limit = clamp(intArg(args.limit) ?? 8, 1, 25);
+    const limit = clamp(intArg(args.limit) ?? 5, 1, 25);
     const contextMessages = clamp(intArg(args.context_messages) ?? 0, 0, 2);
-    const contextMaxChars = clamp(intArg(args.context_max_chars) ?? 2_000, 400, 10_000);
+    const contextMaxChars = clamp(intArg(args.context_max_chars) ?? 900, 400, 10_000);
 
     const { sessions, titles, loaded } = await this.cache.snapshot();
     const home = this.deps.homeDir;
@@ -650,7 +650,7 @@ export class McpServer {
     const isOutline = mode === 'outline';
     const limit = isOutline
       ? clamp(intArg(args.limit) ?? 30, 1, 100)
-      : clamp(intArg(args.limit) ?? 12, 1, 50);
+      : clamp(intArg(args.limit) ?? 8, 1, 50);
     const rawPerMsg = intArg(args.per_message_max_chars) ?? prefs.mcpPerMessageMaxChars;
     const perMsgCap = rawPerMsg <= 0 ? undefined : clamp(rawPerMsg, 200, HARD_MAX_MCP_CHARS);
     const explicitMaxChars = intArg(args.max_chars);

@@ -98,7 +98,7 @@ test('the MCP preference reader uses the settings file in the support dir, or th
   const ctx: PlatformContext = { platform: 'linux', homeDir: home, env: { XDG_CONFIG_HOME: join(home, 'cfg') } };
   const prefs = mcpDepsFor(ctx).preferences;
   assert.deepEqual(await prefs(), {
-    disabledTools: new Set(), hideOpenBotDuplicates: true, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 16_000,
+    disabledTools: new Set(), hideOpenBotDuplicates: true, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 12_000,
   });
   updateSettings(paths(ctx).settingsPath, { disabledTools: ['qwen'], hideOpenBotDuplicates: false });
   const saved = await prefs();

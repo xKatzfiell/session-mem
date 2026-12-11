@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import { AgentIcon } from '../components/AgentIcon';
 import { CheckGlyph, HiddenGlyph, PinGlyph, TrashGlyph } from './icons';
 import { ageLabel, folderLabel } from './format';
+import { isUnread, markSeen, useSeen } from './unread';
 import { RowMenu } from './RowMenu';
 
 /** What a row shows. Built from a session summary, or from a search hit merged with its summary. */
@@ -94,6 +95,12 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
   const wheel = useRef<{ raw: number; timer: number } | null>(null);
   // Set when a swipe ends, so the click that follows it does not also open or close the row.
   const swiped = useRef(false);
+
+  const unread = isUnread(useSeen(), item.id, item.modifiedIso) && !selected;
+  // An open chat counts as read, including updates that arrive while it is open.
+  useEffect(() => {
+    if (selected) markSeen(item.id, item.modifiedIso);
+  }, [selected, item.id, item.modifiedIso]);
 
   const folder = item.cwdShort ? folderLabel(item.cwdShort) : '';
   const age = ageLabel(item.modifiedIso);
@@ -269,7 +276,12 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span className="block min-w-0 flex-1 truncate text-13 text-primary">{title}</span>
-                {age && <span className="shrink-0 text-11 tabular-nums text-tertiary">{age}</span>}
+                {unread && (
+                  <span className="size-2 shrink-0 self-center rounded-full bg-unread">
+                    <span className="sr-only">Updated</span>
+                  </span>
+                )}
+                {age && <span className={`shrink-0 text-11 tabular-nums ${unread ? 'text-unread' : 'text-tertiary'}`}>{age}</span>}
               </span>
               <span className="flex min-w-0 items-center gap-1.5 text-12 text-tertiary">
                 <span className="shrink-0">{item.toolName || item.tool}</span>

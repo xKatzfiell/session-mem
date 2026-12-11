@@ -40,6 +40,7 @@
 
   /* The single accent (lilac). Also the focus ring. */
   --color-accent: light-dark(#8E4FC0, #D6ADF2);
+  --color-unread: light-dark(#0A7CFF, #3B9EFF);
 
   --color-danger: light-dark(#E8222D, #FD2F3B);
   --color-live-green: light-dark(#16A34A, #4ADE80);

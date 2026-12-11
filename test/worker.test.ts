@@ -702,29 +702,72 @@ test('root serves the UI with the security headers and no session data', async (
   }
 });
 
-test('UI CSP allows only what the single-file UI uses: same-origin fetch/SSE, inline script and style, same-origin and data: images', async () => {
+test('the React UI CSP allows only same-origin scripts, styles and fetch/SSE; the legacy UI at / keeps its inline CSP', async () => {
   const h = await startHarness();
   try {
-    const csp = String((await send(h.port, { path: '/' })).headers['content-security-policy']);
+    const csp = String((await send(h.port, { path: '/app' })).headers['content-security-policy']);
     assert.equal(
       csp,
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        + "connect-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        + "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
+    const legacy = String((await send(h.port, { path: '/' })).headers['content-security-policy']);
+    assert.match(legacy, /script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'/);
   } finally {
     await h.stop();
   }
 });
 
-test('the bundled web/index.html is served by default and contains no session data', async () => {
+test('the React build is served at /app with hashed assets, and the legacy page at /', async () => {
+  const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
+  tmpRoots.push(webDir);
+  mkdirSync(join(webDir, 'app', 'assets'), { recursive: true });
+  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title><script>legacy()</script>');
+  writeFileSync(join(webDir, 'app', 'index.html'), '<!doctype html><title>app</title><script type="module" src="/assets/index-abc.js"></script>');
+  writeFileSync(join(webDir, 'app', 'assets', 'index-abc.js'), 'console.log(1)');
+  writeFileSync(join(webDir, 'app', 'assets', 'index-abc.css'), 'body{}');
+  writeFileSync(join(webDir, 'app', 'assets', 'secret.html'), 'nope');
   const world = new FakeWorld([claudeVisible]);
-  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
+  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', webDir, watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
   await server.start();
   try {
-    const res = await send(server.boundPort, { path: '/' });
-    assert.equal(res.status, 200);
-    assert.match(res.body, /<html/i);
-    assert.ok(!res.body.includes(ALPHA));
+    const port = server.boundPort;
+    const app = await send(port, { path: '/app' });
+    assert.equal(app.status, 200);
+    assert.match(app.body, /<title>app<\/title>/);
+    assert.match(String(app.headers['content-security-policy']), /script-src 'self';/);
+
+    const js = await send(port, { path: '/assets/index-abc.js' });
+    assert.equal(js.status, 200);
+    assert.match(String(js.headers['content-type']), /^text\/javascript/);
+    assert.equal(js.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.equal((await send(port, { path: '/assets/index-abc.css' })).status, 200);
+
+    for (const bad of ['/assets/missing.js', '/assets/secret.html', '/assets/..%2Findex.html', '/assets/.env', '/assets/%2e%2e%2fsecret.js']) {
+      assert.equal((await send(port, { path: bad })).status, 404, bad);
+    }
+
+    const legacy = await send(port, { path: '/' });
+    assert.equal(legacy.status, 200);
+    assert.match(legacy.body, /<title>legacy<\/title>/);
+    assert.equal((await send(port, { path: '/legacy' })).status, 404);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('without a React build, /app answers 503 with a hint and the legacy UI at / still works', async () => {
+  const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
+  tmpRoots.push(webDir);
+  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title>');
+  const world = new FakeWorld([claudeVisible]);
+  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', webDir, watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
+  await server.start();
+  try {
+    const res = await send(server.boundPort, { path: '/app' });
+    assert.equal(res.status, 503);
+    assert.match(res.body, /npm run build/);
+    assert.equal((await send(server.boundPort, { path: '/' })).status, 200);
   } finally {
     await server.stop();
   }

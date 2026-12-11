@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { DailyUsagePoint } from '../api';
+import { AgentIcon } from '../components/AgentIcon';
 import { formatAxisUSD, formatUSD, niceStep } from './format';
 
 export interface ChartSeries {
@@ -22,7 +24,8 @@ const fillOf = (tool: string) => `var(--color-tool-${tool}, var(--color-accent))
 
 /**
  * Stacked daily cost, one bar per day, segments in `series` order (fixed, so an agent keeps its slot).
- * Each bar's <title> carries the day's exact figures; the table toggle in UsageView is the full alternative.
+ * Hovering a day highlights its column and shows a card with each agent's cost and the total; the table toggle in
+ * UsageView is the accessible alternative.
  */
 export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series: ChartSeries[] }) {
   const total = daily.reduce((sum, d) => sum + d.totalCostUSD, 0);
@@ -33,10 +36,13 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
   const slot = PLOT_W / n;
   const barW = Math.min(BAR_MAX, Math.max(BAR_MIN, slot * 0.6));
   const labelEvery = n <= 10 ? 1 : n <= 35 ? 4 : 10;
+  const [hover, setHover] = useState<number | null>(null);
+  const hovered = hover === null ? undefined : daily[hover];
 
   return (
-    <div>
+    <div className="relative">
       <svg
+        onPointerLeave={() => setHover(null)}
         role="img"
         aria-label={`Daily cost for ${daily.length} days, ${formatUSD(total)} in total. Use View daily data for exact values.`}
         viewBox={`0 0 ${W} ${H}`}
@@ -77,10 +83,17 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
           });
           return (
             <g key={d.dateKey}>
+              {hover === idx && <rect x={PAD_L + idx * slot} y={PAD_T} width={slot} height={PLOT_H} className="fill-surface" />}
               {segments}
-              <rect x={PAD_L + idx * slot} y={PAD_T} width={slot} height={PLOT_H} fill="transparent">
-                <title>{`${d.label}: ${formatUSD(d.totalCostUSD)}, ${d.sessions} session${d.sessions === 1 ? '' : 's'}${breakdown ? `. ${breakdown}` : ''}`}</title>
-              </rect>
+              <rect
+                x={PAD_L + idx * slot}
+                y={PAD_T}
+                width={slot}
+                height={PLOT_H}
+                fill="transparent"
+                aria-label={`${d.label}: ${formatUSD(d.totalCostUSD)}${breakdown ? `. ${breakdown}` : ''}`}
+                onPointerEnter={() => setHover(idx)}
+              />
               {(idx === n - 1 || (idx % labelEvery === 0 && n - 1 - idx >= Math.ceil(labelEvery / 2))) && (
                 <text x={cx} y={H - 8} textAnchor="middle" className="fill-tertiary text-11">
                   {d.label}
@@ -90,6 +103,16 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
           );
         })}
       </svg>
+      {hovered && hover !== null && (
+        <DayCard
+          day={hovered}
+          series={series}
+          // Beside the highlighted column, flipped to its left in the right half so it never leaves the chart.
+          leftPct={((PAD_L + (hover + 1) * slot) / W) * 100}
+          rightPct={((W - PAD_L - hover * slot) / W) * 100}
+          flip={hover >= n / 2}
+        />
+      )}
       {series.length >= 2 && (
         <ul aria-label="Agents in chart" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-12 text-secondary">
           {series.map((s) => (
@@ -100,6 +123,33 @@ export function UsageChart({ daily, series }: { daily: DailyUsagePoint[]; series
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function DayCard({ day, series, leftPct, rightPct, flip }: { day: DailyUsagePoint; series: ChartSeries[]; leftPct: number; rightPct: number; flip: boolean }) {
+  const [year, month, date] = day.dateKey.split('-').map(Number);
+  const title = new Date(year!, month! - 1, date!).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute top-6 z-10 min-w-44 rounded-lg border border-hairline bg-canvas p-3 text-12 shadow-lg"
+      style={flip ? { right: `calc(${rightPct}% + 8px)` } : { left: `calc(${leftPct}% + 8px)` }}
+    >
+      <p className="mb-2 font-semibold text-primary">{title}</p>
+      <ul className="flex flex-col gap-1.5">
+        {series.map((s) => (
+          <li key={s.tool} className="flex items-center gap-2">
+            <AgentIcon tool={s.tool} size={14} />
+            <span className="flex-1 text-secondary">{s.toolName}</span>
+            <span className="tabular-nums text-primary">{formatUSD(day.byTool.find((t) => t.tool === s.tool)?.costUSD ?? 0)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex items-center gap-2 border-t border-hairline pt-2">
+        <span className="flex-1 pl-[22px] text-secondary">Total</span>
+        <span className="tabular-nums font-semibold text-primary">{formatUSD(day.totalCostUSD)}</span>
+      </div>
     </div>
   );
 }

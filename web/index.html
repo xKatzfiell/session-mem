@@ -64,6 +64,13 @@
   --tool-hermes: light-dark(#BD2E6B, #FA7AAD);
   --tool-goose: light-dark(#2E8A3D, #7AE080);
 
+  /* One radius scale: 4 / 6 / 8 / 12, plus pill for counts and chips. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
   --ease-openbot: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -83,7 +90,7 @@ html, body {
   background: var(--bg-frame);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -119,7 +126,7 @@ button:disabled {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
@@ -174,7 +181,7 @@ button:disabled {
 .brand-logo {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--logo-badge-bg);
   border: 1px solid var(--border-strong);
   display: flex;
@@ -192,7 +199,7 @@ button:disabled {
 
 .brand-name {
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--text-primary);
 }
@@ -205,7 +212,7 @@ button:disabled {
   font-weight: 500;
   color: var(--text-tertiary);
   padding: 3px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
 }
@@ -224,7 +231,6 @@ button:disabled {
 
 .live-indicator.connected .live-dot {
   background: var(--live-green);
-  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.22);
 }
 
 .live-indicator.reconnecting .live-dot {
@@ -241,7 +247,7 @@ button:disabled {
   width: 28px;
   height: 28px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
@@ -298,12 +304,12 @@ button:disabled {
   right: 0;
   z-index: 5;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-raised);
   color: var(--text-primary);
   box-shadow: var(--shadow-toast);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
@@ -325,7 +331,7 @@ button:disabled {
   align-items: center;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 0 8px 0 10px;
   height: 34px;
   transition: border-color 140ms var(--ease-openbot), background 140ms var(--ease-openbot);
@@ -359,11 +365,11 @@ button:disabled {
 
 .search-kbd {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-tertiary);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 1px 5px;
   margin-left: 4px;
   flex-shrink: 0;
@@ -373,7 +379,7 @@ button:disabled {
   width: 20px;
   height: 20px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-tertiary);
   display: inline-flex;
@@ -401,11 +407,11 @@ button:disabled {
   gap: 5px;
   height: 24px;
   padding: 0 8px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
   white-space: nowrap;
@@ -436,7 +442,7 @@ button:disabled {
 
 .tool-chip .chip-count {
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: 11px;
   opacity: 0.7;
 }
 
@@ -480,13 +486,13 @@ button:disabled {
 /* Links view: one row per connection between two chats */
 .links-inner { display: flex; flex-direction: column; gap: 12px; padding: 24px 28px; max-width: 880px; width: 100%; }
 .links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-elevated); font-size: 13px; }
+.link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); font-size: 13px; }
 .link-title { all: unset; cursor: pointer; font-weight: 600; color: var(--text-primary); }
 .link-title:hover { text-decoration: underline; }
-.link-title:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
+.link-title:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: var(--radius-xs); }
 .link-agent, .link-date { color: var(--text-muted); font-size: 12px; }
 .link-arrow { color: var(--text-muted); }
-.link-kind { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-secondary, var(--text-muted)); }
+.link-kind { font-size: 12px; padding: 1px 7px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); color: var(--text-secondary, var(--text-muted)); }
 .links-empty { color: var(--text-muted); font-size: 13px; }
 
 /* Icon rail (far left): Sessions and Usage on top, quota rings and hidden sessions at the bottom */
@@ -516,7 +522,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -554,7 +560,7 @@ button:disabled {
   align-items: center;
   gap: 4px;
   padding: 6px 7px 5px 7px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   border: 1px solid transparent;
   background: none;
   text-align: center;
@@ -570,12 +576,12 @@ button:disabled {
   z-index: 1000;
   width: 280px;
   padding: 12px 14px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-popover);
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
   pointer-events: none;
   opacity: 0;
@@ -648,7 +654,7 @@ button:disabled {
 .quota-pop-bar {
   position: relative;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-active);
   overflow: hidden;
 }
@@ -672,7 +678,7 @@ button:disabled {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--border-hairline);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .quota-ring-box {
@@ -743,7 +749,7 @@ button.group-header {
   cursor: pointer;
   text-align: left;
   font-family: inherit;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 button.group-header:hover {
@@ -779,7 +785,7 @@ button.group-header:hover {
   gap: 3px;
   padding: 8px 10px;
   margin-bottom: 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
@@ -816,7 +822,7 @@ button.group-header:hover {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-tertiary);
   cursor: pointer;
@@ -854,7 +860,7 @@ button.group-header:hover {
 
 .session-title {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text-primary);
   line-height: 1.35;
   display: -webkit-box;
@@ -878,7 +884,7 @@ button.group-header:hover {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -893,7 +899,7 @@ button.group-header:hover {
 
 .session-cwd {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -903,7 +909,7 @@ button.group-header:hover {
 
 .session-msgs {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -911,7 +917,7 @@ button.group-header:hover {
 }
 
 .search-snippet {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.4;
   margin-top: 2px;
@@ -925,7 +931,7 @@ button.group-header:hover {
 .search-snippet mark {
   background: var(--highlight-bg);
   color: var(--highlight-ink);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   padding: 0 2px;
 }
 
@@ -947,7 +953,7 @@ button.group-header:hover {
   height: 100%;
   background: var(--bg-canvas);
   border: 1px solid var(--border-hairline);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -978,8 +984,6 @@ button.group-header:hover {
   inset: 0;
   z-index: 200;
   background: rgba(10, 10, 12, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -995,7 +999,7 @@ button.group-header:hover {
   max-width: 440px;
   background: var(--bg-canvas);
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 24px;
   box-shadow: var(--shadow-popover);
   display: flex;
@@ -1012,7 +1016,7 @@ button.group-header:hover {
 .auth-card h2 {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -1028,7 +1032,7 @@ button.group-header:hover {
   font-size: 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 9px 11px;
   color: var(--text-primary);
   user-select: all;
@@ -1043,7 +1047,7 @@ button.group-header:hover {
   flex: 1;
   min-width: 0;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   padding: 0 10px;
@@ -1092,8 +1096,8 @@ button.group-header:hover {
 
 .header-title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 600;
   letter-spacing: -0.018em;
   line-height: 1.3;
   color: var(--text-primary);
@@ -1115,9 +1119,9 @@ button.group-header:hover {
   gap: 6px;
   height: 30px;
   padding: 0 11px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 550;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text-primary);
@@ -1171,11 +1175,11 @@ button.group-header:hover {
   min-width: 15px;
   height: 15px;
   padding: 0 4px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--accent-lilac);
   color: #141414;
-  font-size: 9.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 15px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1205,7 +1209,7 @@ button.group-header:hover {
   width: 16px;
   height: 16px;
   margin-top: 2px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   border: 1.5px solid var(--border-strong);
   background: var(--bg-subtle);
   display: inline-flex;
@@ -1232,7 +1236,7 @@ button.group-header:hover {
   gap: 7px;
   padding: 9px 10px;
   margin: 6px 0 4px 0;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   animation: popIn 140ms var(--ease-openbot);
@@ -1262,7 +1266,7 @@ button.group-header:hover {
   border: none;
   background: transparent;
   padding: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1278,7 +1282,7 @@ button.group-header:hover {
 }
 
 .bulk-reason {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--text-secondary);
 }
@@ -1317,7 +1321,7 @@ button.group-header:hover {
   max-height: min(82vh, 680px);
   background: var(--bg-canvas);
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-popover);
   display: flex;
   flex-direction: column;
@@ -1341,7 +1345,7 @@ button.group-header:hover {
 .modal-head h2 {
   margin: 0;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -1363,7 +1367,7 @@ button.group-header:hover {
 .modal-list-preview {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 11px;
   max-height: 150px;
   overflow-y: auto;
@@ -1393,7 +1397,7 @@ button.group-header:hover {
   color: var(--text-secondary);
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 8px 10px;
 }
 
@@ -1409,7 +1413,7 @@ button.group-header:hover {
 .hidden-group {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -1427,7 +1431,7 @@ button.group-header:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1454,7 +1458,7 @@ button.group-header:hover {
 
 .hidden-row-title {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1499,7 +1503,7 @@ button.group-header:hover {
 
 .usage-hero-cost {
   font-size: 36px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.08;
   color: var(--text-primary);
@@ -1511,7 +1515,7 @@ button.group-header:hover {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.45;
 }
@@ -1532,7 +1536,7 @@ button.group-header:hover {
   display: inline-flex;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 2px;
   gap: 2px;
 }
@@ -1541,10 +1545,10 @@ button.group-header:hover {
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
 }
 
@@ -1569,7 +1573,7 @@ button.group-header:hover {
   gap: 4px;
   padding: 8px 10px;
   margin: -8px -10px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   text-align: left;
@@ -1597,8 +1601,8 @@ button.group-header:hover {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 14.5px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -1614,21 +1618,21 @@ button.group-header:hover {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: var(--bg-raised);
   border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
 }
 
 .usage-provider-cost {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
 .usage-provider-sub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -1642,8 +1646,8 @@ button.group-header:hover {
 }
 
 .usage-section-title {
-  font-size: 14.5px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-primary);
   margin: 0;
 }
@@ -1652,10 +1656,10 @@ button.group-header:hover {
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   padding: 3px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .usage-link-btn:hover {
@@ -1681,10 +1685,10 @@ button.group-header:hover {
   z-index: 30;
   background: var(--bg-frame);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 10px;
   box-shadow: var(--shadow-popover);
-  font-size: 11.5px;
+  font-size: 12px;
   min-width: 155px;
   color: var(--text-primary);
 }
@@ -1696,7 +1700,7 @@ button.group-header:hover {
 .usage-daily-table-wrap {
   margin-top: 12px;
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--bg-elevated);
 }
@@ -1744,13 +1748,13 @@ button.group-header:hover {
 }
 
 .usage-total-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .usage-total-value {
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
@@ -1785,8 +1789,8 @@ button.group-header:hover {
 
 .settings-title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
+  font-size: 20px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
@@ -1806,24 +1810,22 @@ button.group-header:hover {
 .settings-section {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 2px 0 4px;
 }
 
 .settings-section h2 {
   margin: 0;
   padding: 12px 18px 4px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .settings-help {
   margin: 0;
   padding: 2px 18px 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1846,7 +1848,7 @@ button.group-header:hover {
 }
 
 .settings-row-title {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-primary);
 }
 
@@ -1869,7 +1871,7 @@ button.group-header:hover {
   flex-shrink: 0;
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-active);
   cursor: pointer;
   transition: background 160ms var(--ease-openbot), border-color 160ms var(--ease-openbot);
@@ -1903,13 +1905,13 @@ button.group-header:hover {
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--border-hairline);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
 }
 
 .settings-seg-btn {
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 12px;
   background: transparent;
   color: var(--text-secondary);
@@ -1938,7 +1940,7 @@ button.group-header:hover {
   gap: 10px 18px;
   margin: 0;
   padding: 6px 18px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .settings-about dt { color: var(--text-tertiary); }
@@ -1951,9 +1953,9 @@ button.group-header:hover {
 
 .settings-about code {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--code-bg);
   white-space: nowrap;
 }
@@ -1961,7 +1963,7 @@ button.group-header:hover {
 .settings-retry {
   height: 24px;
   padding: 0 9px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 @media (max-width: 680px) {
@@ -1984,7 +1986,7 @@ button.group-header:hover {
   min-width: 196px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 5px;
   box-shadow: var(--shadow-popover);
   z-index: 50;
@@ -2005,12 +2007,10 @@ button.group-header:hover {
 }
 
 .dropdown-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-tertiary);
   padding: 5px 8px 4px 8px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .dropdown-item {
@@ -2020,10 +2020,10 @@ button.group-header:hover {
   gap: 8px;
   padding: 7px 9px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   transition: background 100ms var(--ease-openbot);
@@ -2081,7 +2081,7 @@ button.group-header:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -2090,8 +2090,8 @@ button.group-header:hover {
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border-radius: 99px;
-  font-size: 11.5px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -2102,8 +2102,8 @@ button.group-header:hover {
   border: none;
   background: transparent;
   padding: 2px 5px;
-  border-radius: 5px;
-  font-size: 11.5px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
   color: var(--text-secondary);
   transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
   max-width: 300px;
@@ -2129,7 +2129,7 @@ button.group-header:hover {
   border: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   font-size: 11px;
   color: var(--text-secondary);
   transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
@@ -2155,11 +2155,11 @@ button.group-header:hover {
   gap: 12px;
   flex-wrap: wrap;
   padding: 7px 12px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   background: var(--island-bg);
   border: 1px solid var(--island-border);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--island-text);
   font-variant-numeric: tabular-nums;
 }
@@ -2177,10 +2177,10 @@ button.group-header:hover {
 }
 
 .telemetry-effort {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   line-height: 1.3;
 }
 
@@ -2236,7 +2236,7 @@ button.group-header:hover {
 }
 
 .transcript-filter-count {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2272,7 +2272,7 @@ button.group-header:hover {
   max-width: 100%;
   background: var(--bg-raised);
   border: 1px solid var(--border-hairline);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   padding: 10px 15px;
   color: var(--text-primary);
   word-break: break-word;
@@ -2305,7 +2305,7 @@ button.group-header:hover {
   font-size: 11px;
   font-weight: 500;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
 }
 
@@ -2325,7 +2325,7 @@ button.group-header:hover {
 .msg-avatar {
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2343,7 +2343,7 @@ button.group-header:hover {
 
 .msg-role-label {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -2353,15 +2353,15 @@ button.group-header:hover {
 }
 
 @keyframes matchFlash {
-  0%, 35% { box-shadow: 0 0 0 2px var(--accent-lilac); border-radius: 14px; }
-  100% { box-shadow: 0 0 0 0 transparent; }
+  0%, 35% { background-color: var(--highlight-bg); }
+  100% { background-color: transparent; }
 }
 
 /* System / Injected Disclosure Card */
 .msg-injected {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 12px;
 }
 
@@ -2372,7 +2372,7 @@ button.group-header:hover {
   align-items: center;
   gap: 7px;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text-secondary);
   user-select: none;
 }
@@ -2395,7 +2395,7 @@ button.group-header:hover {
   padding-top: 8px;
   border-top: 1px solid var(--border-hairline);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-secondary);
   white-space: pre-wrap;
@@ -2404,7 +2404,7 @@ button.group-header:hover {
 
 /* Markdown Typography */
 .md {
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.62;
   color: var(--text-primary);
   word-break: break-word;
@@ -2419,15 +2419,15 @@ button.group-header:hover {
 
 .md h1, .md h2, .md h3, .md h4 {
   margin: 16px 0 8px 0;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.3;
 }
 
-.md h1 { font-size: 17px; }
-.md h2 { font-size: 15.5px; }
+.md h1 { font-size: 16px; }
+.md h2 { font-size: 15px; }
 .md h3 { font-size: 14px; }
-.md h4 { font-size: 13.5px; color: var(--text-secondary); }
+.md h4 { font-size: 13px; color: var(--text-secondary); }
 
 .md ul, .md ol {
   margin: 0 0 10px 0;
@@ -2465,13 +2465,13 @@ button.group-header:hover {
   font-size: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 1px 5px;
 }
 
 .md .code-block {
   margin: 10px 0 12px 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-hairline);
   background: var(--code-bg);
   overflow: hidden;
@@ -2500,7 +2500,7 @@ button.group-header:hover {
   font-size: 11px;
   font-weight: 500;
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 
 .md .code-copy-btn:hover {
@@ -2529,13 +2529,13 @@ button.group-header:hover {
   overflow-x: auto;
   margin: 10px 0 12px 0;
   border: 1px solid var(--border-hairline);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 
 .md table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .md th, .md td {
@@ -2584,7 +2584,7 @@ button.group-header:hover {
 .empty-card {
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -2611,7 +2611,7 @@ button.group-header:hover {
   padding: 28px 12px;
   text-align: center;
   color: var(--text-tertiary);
-  font-size: 12.5px;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2620,7 +2620,7 @@ button.group-header:hover {
 
 .skeleton-row {
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -2628,7 +2628,7 @@ button.group-header:hover {
 
 .skeleton-bar {
   height: 11px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   animation: pulse 1.3s ease-in-out infinite;
 }
@@ -2682,9 +2682,9 @@ button.group-header:hover {
   background: var(--bg-raised);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 14px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   box-shadow: var(--shadow-toast);
   display: inline-flex;
@@ -2800,6 +2800,21 @@ button.group-header:hover {
     scroll-behavior: auto !important;
   }
 }
+
+.empty-menu-btn { margin-bottom: 8px; }
+.empty-stage-logo { width: 44px; height: 44px; border-radius: var(--radius-lg); }
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+}
+.inline-code { font-family: var(--font-mono); font-size: 12px; }
+.modal-head-actions { display: flex; align-items: center; gap: 8px; }
+.unhide-all-btn { height: 28px; font-size: 12px; }
+.hidden-list { display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
 <body>
@@ -2921,8 +2936,8 @@ button.group-header:hover {
 
   <main class="main-stage" id="mainStage">
     <div id="emptyStage" class="empty-stage">
-      <button id="emptyMenuBtn" class="btn mobile-menu-btn" type="button" style="margin-bottom:8px;">Browse Sessions</button>
-      <div class="brand-logo" style="width:44px;height:44px;border-radius:12px;" aria-hidden="true">
+      <button id="emptyMenuBtn" class="btn mobile-menu-btn empty-menu-btn" type="button">Browse Sessions</button>
+      <div class="brand-logo empty-stage-logo" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M3.5 8.5L9 14L3.5 19.5" stroke="var(--accent-lilac)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           <line x1="9.2" y1="19.5" x2="14" y2="19.5" stroke="var(--logo-bar)" stroke-width="2.2" stroke-linecap="round"/>
@@ -2930,7 +2945,7 @@ button.group-header:hover {
         </svg>
       </div>
       <h2>Select a session</h2>
-      <p>Choose any conversation from the sidebar or press <kbd style="font-family:var(--font-mono);font-size:11.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--border-strong);background:var(--bg-elevated);">/</kbd> to search across your AI agents.</p>
+      <p>Choose any conversation from the sidebar or press <kbd class="kbd">/</kbd> to search across your AI agents.</p>
     </div>
 
     <div id="usageView" class="usage-stage" style="display:none;" aria-label="Usage and cost analytics">
@@ -3085,7 +3100,7 @@ button.group-header:hover {
       </div>
       <h2 id="authHeading">Authentication required</h2>
     </div>
-    <p>Open the tokenized localhost URL printed by <code style="font-family:var(--font-mono);font-size:12px;">sessionmem serve</code>, or paste the session token below.</p>
+    <p>Open the tokenized localhost URL printed by <code class="inline-code">sessionmem serve</code>, or paste the session token below.</p>
     <div class="auth-cmd">sessionmem serve</div>
     <form id="authForm" class="auth-form">
       <input id="authTokenInput" class="auth-input" type="password" placeholder="Paste bearer token…" autocomplete="off" spellcheck="false" aria-label="Session token">
@@ -3118,18 +3133,18 @@ button.group-header:hover {
 <div id="hiddenModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="hiddenModalHeading" hidden>
   <div class="modal-card modal-wide">
     <div class="modal-head">
-      <h2 id="hiddenModalHeading">Hidden Sessions</h2>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button id="unhideAllBtn" class="btn" type="button" style="height:27px;font-size:12px;" hidden>Unhide All</button>
+      <h2 id="hiddenModalHeading">Hidden sessions</h2>
+      <div class="modal-head-actions">
+        <button id="unhideAllBtn" class="btn unhide-all-btn" type="button" hidden>Unhide All</button>
         <button id="hiddenModalCloseBtn" class="icon-btn" type="button" aria-label="Close">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
         </button>
       </div>
     </div>
     <div class="modal-body">
-      <p>Hidden sessions are excluded from the SessionMem UI, search, and all agents. Restore individual chats or an entire agent category anytime.</p>
+      <p>Hidden sessions are excluded from this UI, search, and all agents. Restore one session or a whole agent at any time.</p>
       <div id="hiddenToolChips" class="tool-chips" role="group" aria-label="Filter hidden sessions by AI tool"></div>
-      <div id="hiddenListContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="hiddenListContainer" class="hidden-list"></div>
     </div>
   </div>
 </div>

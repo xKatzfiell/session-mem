@@ -243,5 +243,5 @@ test('MCP sessions_search gives the same result with a throwing index as without
 
 test('searchIndexPath lives in the support dir as search-v1.sqlite', () => {
   const path = searchIndexPath({ platform: 'linux', homeDir: '/home/dev', env: {} });
-  assert.ok(path.endsWith('/sessionmem/search-v1.sqlite'), path);
+  assert.equal(path, join('/home/dev', '.config', 'sessionmem', 'search-v1.sqlite'));
 });

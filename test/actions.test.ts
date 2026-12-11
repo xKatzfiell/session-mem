@@ -70,7 +70,7 @@ test('macOS delete moves files to ~/.Trash and renames on collision', () => {
   assert.equal(readFileSync(join(home, '.Trash', 'session 2.jsonl'), 'utf8'), 'two');
 });
 
-test('linux delete follows the freedesktop Trash spec', () => {
+test('linux delete follows the freedesktop Trash spec', { skip: process.platform === 'win32' && 'Trash info paths are POSIX' }, () => {
   const home = tempHome();
   const file = join(home, 'work', 'my session.jsonl');
   mkdirSync(join(home, 'work'));

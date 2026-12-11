@@ -96,5 +96,5 @@ test('recovers from a garbage file at the path', () => {
 
 test('uses the new v2 filename in the support directory', () => {
   const path = telemetryIndexPath({ platform: 'linux', homeDir: '/home/u', env: { XDG_CONFIG_HOME: '/cfg' } });
-  assert.equal(path, '/cfg/sessionmem/telemetry-v2.sqlite');
+  assert.equal(path, join('/cfg', 'sessionmem', 'telemetry-v2.sqlite'));
 });

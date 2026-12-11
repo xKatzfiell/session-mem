@@ -25,13 +25,16 @@ const SIDECAR_SUFFIXES = ['', '-wal', '-shm'];
  */
 export type SearchRanks = Map<string, number>;
 
+// JSON, not a NUL separator: the key is stored as TEXT, and a NUL is read back truncated on Windows,
+// which made every stored key collide with its id and broke the UNIQUE key on re-sync.
 export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
-  return `${session.id}\u0000${session.path}`;
+  return JSON.stringify([session.id, session.path]);
 }
 
 /** What the search handlers need. `undefined` means "scan in memory instead". */
 export interface SessionSearch {
   query(terms: string[]): SearchRanks | undefined;
+  close?(): void;
 }
 
 export function searchIndexPath(ctx: PlatformContext = currentContext()): string {

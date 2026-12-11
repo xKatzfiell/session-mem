@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { canDelete } from '../src/models.ts';
 import { copilotSessions } from '../src/readers/copilot.ts';
 
@@ -69,7 +70,9 @@ test('copilot CLI session-state and VS Code chat sessions are both read', () => 
 test('copilot VS Code JSON sessions take the workspace folder as cwd', () => {
   withTempDir((root) => {
     const vscode = join(root, 'vscode');
-    write(join(vscode, 'workspaceStorage', 'ws1', 'workspace.json'), '{"folder":"file:///Users/dev/My%20App"}');
+    // A real absolute path round-trips on every OS: file:///Users/... only parses as a path on POSIX.
+    const project = join(root, 'My App');
+    write(join(vscode, 'workspaceStorage', 'ws1', 'workspace.json'), JSON.stringify({ folder: pathToFileURL(project).href }));
     write(join(vscode, 'workspaceStorage', 'ws1', 'chatSessions', 'c1.json'), JSON.stringify({
       sessionId: 'json-1',
       requests: [{ message: { text: 'Refactor parser' }, response: [{ kind: 'markdownContent', value: 'Done.' }, { kind: 'codeblock', value: 'ignored' }] }],
@@ -78,7 +81,7 @@ test('copilot VS Code JSON sessions take the workspace folder as cwd', () => {
     const [s] = copilotSessions(join(root, 'absent'), vscode);
     assert.ok(s);
     assert.equal(s.sessionId, 'json-1');
-    assert.equal(s.cwd, '/Users/dev/My App');
+    assert.equal(s.cwd, project);
     assert.deepEqual(s.messages.map((m) => m.text), ['Refactor parser', 'Done.']);
   });
 });

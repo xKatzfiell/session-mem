@@ -73,7 +73,7 @@ export interface McpDeps {
   /** Non-blocking self-start of the local worker, run once when stdio starts (`mcp` command). */
   startWorker?(): void;
   /** FTS5 index for sessions_search. Omitted or failing means the in-memory scan. */
-  search?: Pick<SearchIndex, 'sync' | 'query'>;
+  search?: Pick<SearchIndex, 'sync' | 'query'> & Partial<Pick<SearchIndex, 'close'>>;
 }
 
 export interface McpServerOptions {
@@ -362,6 +362,11 @@ export class McpServer {
     } catch {
       // Ignored: MCP reads session files directly and does not need the worker.
     }
+  }
+
+  /** Releases the search index handle (an open file blocks deleting its folder on Windows). */
+  close(): void {
+    this.deps.search?.close?.();
   }
 
   /** Processes one JSON-RPC line. Returns the serialized response, or null for notifications. */

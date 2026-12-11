@@ -19,14 +19,23 @@ import { AI_TOOLS, type AITool } from '../src/models.ts';
 const TOKEN = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 /** A temp home laid out like a macOS user; every agent path resolves under it. */
-function fixtureHome(): { ctx: PlatformContext; home: string; cleanup: () => void } {
+function fixtureHome(): { ctx: PlatformContext; home: string; track: <T extends { close(): void }>(s: T) => T; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), 'sm-integration-'));
   const home = join(root, 'home');
   mkdirSync(home, { recursive: true });
+  const tracked: Array<{ close(): void }> = [];
   return {
     ctx: { platform: 'macOS', homeDir: home, env: {} },
     home,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
+    // Closes the search index handle first: Windows cannot delete the folder while the SQLite file is open.
+    track: (server) => {
+      tracked.push(server);
+      return server;
+    },
+    cleanup: () => {
+      for (const server of tracked) server.close();
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 
@@ -51,12 +60,12 @@ function openbotDB(ctx: PlatformContext, schema: string): void {
 }
 
 /** MCP over the real settings.json in the temp support dir; `hideOpenBotDuplicates` is written when given. */
-function mcpServer(ctx: PlatformContext, hideOpenBotDuplicates?: boolean): McpServer {
+function mcpServer(fx: ReturnType<typeof fixtureHome>, hideOpenBotDuplicates?: boolean): McpServer {
   if (hideOpenBotDuplicates !== undefined) {
-    mkdirSync(paths(ctx).supportDir, { recursive: true });
-    writeFileSync(paths(ctx).settingsPath, JSON.stringify({ hideOpenBotDuplicates }));
+    mkdirSync(paths(fx.ctx).supportDir, { recursive: true });
+    writeFileSync(paths(fx.ctx).settingsPath, JSON.stringify({ hideOpenBotDuplicates }));
   }
-  return new McpServer(mcpDepsFor(ctx));
+  return fx.track(new McpServer(mcpDepsFor(fx.ctx)));
 }
 
 /** Sends one JSON-RPC request, returns the parsed response (null for notifications). */
@@ -89,7 +98,7 @@ test('mcpServerProtocolSearchReadAndBudget: initialize, tools/list, pinned list,
     });
     // The injected "<openbot_saved_memories>" prefix marks this Claude session as OpenBot-managed; the
     // The duplicate filter is turned off here, so the line stays visible too.
-    const server = mcpServer(fx.ctx, false);
+    const server = mcpServer(fx, false);
 
     const init = await rpc(server, {
       jsonrpc: '2.0', id: 1, method: 'initialize',
@@ -127,7 +136,7 @@ test('mcpOneCallListPreviewAndSearchContext: list previews and search context, a
 {"type":"user","cwd":"/Users/dev/SessionMem","message":{"content":"Nasil baglanacagim?"}}
 {"type":"assistant","cwd":"/Users/dev/SessionMem","message":{"content":"Open /mcp menu and reconnect sessionmem. ${longTail}"}}
 `);
-    const server = mcpServer(fx.ctx);
+    const server = mcpServer(fx);
 
     const plain = await toolText(server, 'sessions_list', { tool: 'claude', limit: 1 });
     assert.match(plain, /recent-claude-9999/);
@@ -180,7 +189,7 @@ test('mcpSessionsReadIncludeToolsAcrossAgents: include_tools works across Claude
       INSERT INTO projection_thread_messages VALUES ('ob-tool-4444', '2026-12-10T10:00:03Z', 3, 'system', 'no-answer-notice', '{"text":"Model timed out"}');
       INSERT INTO projection_thread_messages VALUES ('ob-tool-4444', '2026-12-10T10:00:04Z', 4, 'assistant', 'final_answer', '{"text":"Word count is 1143."}');
     `);
-    const server = mcpServer(fx.ctx);
+    const server = mcpServer(fx);
     const read = (args: Record<string, unknown>) => toolText(server, 'sessions_read', args);
 
     // Claude: default hides tools; "errors" shows only the failed Bash; "summary" shows Read and Bash.
@@ -233,7 +242,7 @@ test('antigravityJSONLAndProtobufReadersExtractFullTranscripts: sessions_search 
     insert.run(2, 15, protobufField(20, protobufField(1, Buffer.from('Decoded assistant answer from protobuf', 'utf8'))));
     db.close();
 
-    const server = mcpServer(fx.ctx);
+    const server = mcpServer(fx);
     const search = await rpc(server, {
       jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_search', arguments: { query: '30 recorded decisions' } },
     });
@@ -278,7 +287,7 @@ test('hiddenSessionsAreExcludedFromUIAndAllMCPToolsImmediately: OpenBot threads 
       INSERT INTO projection_thread_messages VALUES ('ob-keep', '2026-12-10T10:00:01Z', 1, 'user', NULL, '{"text":"Keep this A4 thread"}');
       INSERT INTO projection_thread_messages VALUES ('ob-hide', '2026-12-10T11:00:01Z', 1, 'user', NULL, '{"text":"Secret noisy token sink"}');
     `);
-    const server = mcpServer(fx.ctx);
+    const server = mcpServer(fx);
     const hideId = 'openbot:openbotDB:ob-hide';
 
     const before = await toolText(server, 'sessions_list', {});

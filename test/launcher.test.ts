@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ActionFailure, cmuxWorkspaceArguments, defaultActionEnv, invocation, launchTerminal, linuxTerminalArguments, makeLaunchScriptContent, openDesktopApp, psQuote, resolveCLI, sq, windowsTerminalArguments } from '../src/launcher.ts';
+import { ActionFailure, cmuxWorkspaceArguments, currentTerminal, defaultActionEnv, installedTerminals, invocation, launchTerminal, linuxTerminalArguments, makeLaunchScriptContent, openDesktopApp, psQuote, resolveCLI, sq, windowsTerminalArguments } from '../src/launcher.ts';
 import { ctxFor, fakeEnv, tempHome } from './helpers/action-env.ts';
 
 const LINUX_HOME = '/home/u';
@@ -161,6 +161,28 @@ test('macOS cmux launch uses the cmux CLI when it succeeds and falls back to ope
   const failed = fakeEnv(ctxFor('macOS', home), { existing, executables: [cmuxCLI], runExitCode: 1 });
   assert.equal(await launchTerminal({ command: 'claude', workingDirectory: home }, failed), 'Launched in cmux');
   assert.equal(failed.spawned[0]?.executable, '/usr/bin/open');
+});
+
+test('a picked terminal is the one launched; only installed apps are listed; off macOS nothing is offered', async () => {
+  const home = tempHome();
+  const terminalApp = '/System/Applications/Utilities/Terminal.app';
+  const existing = [terminalApp, '/Applications/Ghostty.app'];
+  const env = fakeEnv(ctxFor('macOS', home), { existing });
+  assert.deepEqual(installedTerminals(env), ['terminal', 'ghostty']);
+  assert.equal(await launchTerminal({ command: 'claude', workingDirectory: home, preferredTerminal: 'terminal' }, env), 'Launched in Terminal');
+  assert.deepEqual(env.spawned[0]?.args.slice(0, 2), ['-a', terminalApp]);
+
+  assert.deepEqual(installedTerminals(fakeEnv(ctxFor('linux', home), { existing })), []);
+  assert.equal(currentTerminal(fakeEnv(ctxFor('linux', home), { existing }), 'ghostty'), undefined);
+});
+
+test('the Resume terminal is the saved choice while it is installed, else the platform default', () => {
+  const home = tempHome();
+  const env = fakeEnv(ctxFor('macOS', home), { existing: ['/System/Applications/Utilities/Terminal.app', '/Applications/Ghostty.app'] });
+  assert.equal(currentTerminal(env, null), 'ghostty');
+  assert.equal(currentTerminal(env, 'terminal'), 'terminal');
+  assert.equal(currentTerminal(env, 'kitty'), 'ghostty');
+  assert.equal(currentTerminal(fakeEnv(ctxFor('macOS', home)), 'kitty'), 'terminal'); // nothing installed: the built-in Terminal
 });
 
 test('macOS launch fails when no terminal app is installed', async () => {

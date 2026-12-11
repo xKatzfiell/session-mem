@@ -3,7 +3,7 @@ import { saveSettings, useHealth, useSettings, type AITool, type Settings, type 
 import { ViewFrame } from '../app/ViewFrame';
 import { useDelayedFlag } from '../app/useDelayedFlag';
 import { AgentIcon } from '../components/AgentIcon';
-import { Button, EmptyState, Segmented, Skeleton } from '../components/ui';
+import { Button, EmptyState, Menu, Segmented, Skeleton } from '../components/ui';
 import { applyTheme } from '../theme';
 import { Switch } from './Switch';
 
@@ -90,6 +90,41 @@ export function SettingsView() {
 
   return (
     <ViewFrame title="Settings" actions={actions}>
+      {data && data.terminals.length > 0 && (
+        <Section title="Terminal" help="Resume opens a session in this app. Automatic uses the first installed of cmux, Ghostty or Terminal.">
+          <SettingRow
+            title="Resume in"
+            description="Also the default for the Resume button's menu."
+            control={() => {
+              const saved = data.terminals.find((t) => t.id === shown.terminal);
+              const automatic = data.terminals.find((t) => t.id === data.terminal)?.name;
+              return (
+                <Menu
+                  label="Resume in"
+                  variant="secondary"
+                  items={[
+                    {
+                      id: 'automatic',
+                      label: automatic ? `Automatic (${automatic})` : 'Automatic',
+                      checked: saved === undefined,
+                      onSelect: () => void save(base, { terminal: null }),
+                    },
+                    ...data.terminals.map((t) => ({
+                      id: t.id,
+                      label: t.name,
+                      checked: saved?.id === t.id,
+                      onSelect: () => void save(base, { terminal: t.id }),
+                    })),
+                  ]}
+                >
+                  {saved?.name ?? 'Automatic'}
+                </Menu>
+              );
+            }}
+          />
+        </Section>
+      )}
+
       <Section title="Agents" help="A switched-off agent is hidden from the session list, quota rings, search and MCP results. Its files are not touched.">
         {data?.agents.length ? (
           data.agents.map((agent) => (

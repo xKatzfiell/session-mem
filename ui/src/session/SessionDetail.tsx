@@ -11,11 +11,13 @@ import {
   type AITool,
   type SessionDetailDTO,
   type SessionsListDTO,
+  type TerminalApp,
 } from '../api';
 import { AgentIcon } from '../components/AgentIcon';
 import { Button, ConfirmDialog, EmptyState, IconButton, Menu, Skeleton, useToast } from '../components/ui';
 import { useSelection } from '../app/selection';
 import { copyText } from './copy';
+import { ResumeButton } from './ResumeButton';
 import { MessageList, type ActiveMatch } from './MessageList';
 import { escapeRegExp } from './markdown';
 
@@ -140,10 +142,16 @@ function SessionDetail({ id }: { id: string }) {
     }
   };
 
-  const resume = async () => {
-    const result = await open.run(id);
-    if (result.ok) toast(result.data.message || 'Opened session');
-    else toast(result.message, 'error');
+  // A picked terminal is saved by the worker, so reload the detail for the new "Resume in ..." label.
+  const resume = async (terminal?: TerminalApp) => {
+    if (open.pending) return;
+    const result = await open.run(id, terminal);
+    if (result.ok) {
+      toast(result.data.message || 'Opened session');
+      if (terminal) detail.reload();
+    } else {
+      toast(result.message, 'error');
+    }
   };
 
   const transferTo = async (target: string) => {
@@ -226,14 +234,14 @@ function SessionDetail({ id }: { id: string }) {
             ) : (
               <Button variant="secondary" disabled>Transfer</Button>
             )}
-            <Button
-              variant="primary"
-              disabled={!s.canResume || open.pending}
-              title={s.canResume ? s.resumeLabel || 'Resume this session' : 'Resume not available for this session'}
-              onClick={resume}
-            >
-              {open.pending ? 'Opening…' : s.resumeLabel || 'Resume'}
-            </Button>
+            <ResumeButton
+              canResume={s.canResume}
+              label={s.resumeLabel}
+              pending={open.pending}
+              terminals={s.resumeLabel.startsWith('Open in') ? [] : s.terminals}
+              current={s.terminal}
+              onResume={resume}
+            />
           </div>
         </div>
         {meta.length > 0 && (

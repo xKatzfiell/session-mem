@@ -20,7 +20,7 @@ import {
   appDisplayName, appPath, candidateAppPaths, handoffMarkdown, prefersClipboardDesktopTransfer,
   resumeCommand, resumeLabel, resumeSession, transferSession, trashOrRemoveSession, windowsResumeCommand,
 } from './actions.ts';
-import { defaultActionEnv, openDesktopApp, resolveCLI } from './launcher.ts';
+import { currentTerminal, defaultActionEnv, installedTerminals, openDesktopApp, resolveCLI } from './launcher.ts';
 import { installContextHook, runAgentSetup, uninstallContextHook } from './install.ts';
 import { sessionStartContext } from './context.ts';
 import { defaultClaudeSettingsPath, filterToTokenSpenders, installClaudeStatusLine, loadAllQuotas, runQuotaHook } from './quota.ts';
@@ -139,8 +139,8 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
       removeSessionStates: (ids) => removeSessionStatesFile(ids, p.titlesPath),
     },
     actions: {
-      async open(session, displayTitle) {
-        return { message: (await resumeSession(session, { displayTitle, env })).message };
+      async open(session, displayTitle, terminal) {
+        return { message: (await resumeSession(session, { displayTitle, env, preferredTerminal: terminal })).message };
       },
       async transfer(session, target) {
         if (prefersClipboardDesktopTransfer(target, env)) {
@@ -185,7 +185,7 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
         if (ctx.platform === 'windows') {
           return windowsResumeCommand(session) !== undefined ? 'Resume' : `Open in ${appDisplayName(session)}`;
         }
-        return resumeLabel(session, undefined, env);
+        return resumeLabel(session, currentTerminal(env, readSettings(p.settingsPath).terminal), env);
       },
     },
     transferTargets,
@@ -195,6 +195,10 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
       update: (patch) => updateSettings(p.settingsPath, patch),
     },
     installedTools,
+    terminals: {
+      installed: () => installedTerminals(env),
+      current: () => currentTerminal(env, readSettings(p.settingsPath).terminal),
+    },
   };
 }
 

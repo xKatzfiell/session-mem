@@ -254,6 +254,18 @@ export function defaultTerminal(env: ActionEnv): TerminalApp {
   return TerminalApp.terminal;
 }
 
+/** Terminal apps that are installed. macOS only: elsewhere the launcher picks its own emulator, so the list is empty. */
+export function installedTerminals(env: ActionEnv): TerminalApp[] {
+  if (env.ctx.platform !== 'macOS') return [];
+  return (Object.keys(TERMINAL_APP_DISPLAY_NAMES) as TerminalApp[]).filter((t) => terminalResolvedAppPath(t, env) !== undefined);
+}
+
+/** The terminal a plain Resume uses: the saved choice while it is installed, else `defaultTerminal`. Undefined off macOS. */
+export function currentTerminal(env: ActionEnv, saved: TerminalApp | null): TerminalApp | undefined {
+  if (env.ctx.platform !== 'macOS') return undefined;
+  return saved !== null && installedTerminals(env).includes(saved) ? saved : defaultTerminal(env);
+}
+
 // MARK: - Launching
 
 const LINUX_TERMINALS = [

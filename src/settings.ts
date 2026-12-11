@@ -5,7 +5,7 @@
 
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { AI_TOOLS, type AITool } from './models.ts';
+import { AI_TOOLS, TERMINAL_APP_DISPLAY_NAMES, isTerminalApp, type AITool, type TerminalApp } from './models.ts';
 
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -16,11 +16,13 @@ export interface Settings {
   /** Hide the Claude/Codex sessions that OpenBot ran (they show under the OpenBot row). */
   hideOpenBotDuplicates: boolean;
   theme: Theme;
+  /** Terminal app for Resume (macOS). `null` = automatic (cmux, Ghostty, then Terminal). */
+  terminal: TerminalApp | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system' };
+export const DEFAULT_SETTINGS: Settings = { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null };
 
-const KEYS: readonly string[] = ['disabledTools', 'hideOpenBotDuplicates', 'theme'];
+const KEYS: readonly string[] = ['disabledTools', 'hideOpenBotDuplicates', 'theme', 'terminal'];
 
 /** Reads settings.json. Any problem (missing, unreadable, not JSON, wrong types) falls back to the default per field. */
 export function readSettings(file: string): Settings {
@@ -39,6 +41,7 @@ export function readSettings(file: string): Settings {
       ? obj.hideOpenBotDuplicates
       : DEFAULT_SETTINGS.hideOpenBotDuplicates,
     theme: THEMES.find((t) => t === obj.theme) ?? DEFAULT_SETTINGS.theme,
+    terminal: isTerminalApp(obj.terminal) ? obj.terminal : null,
   };
 }
 
@@ -68,6 +71,13 @@ export function validateSettingsPatch(input: unknown): SettingsPatchResult {
   if (obj.theme !== undefined) {
     if (!THEMES.includes(obj.theme as Theme)) return { ok: false, error: `theme must be one of ${THEMES.join(', ')}` };
     patch.theme = obj.theme as Theme;
+  }
+  const terminal = obj.terminal;
+  if (terminal !== undefined) {
+    if (terminal !== null && !isTerminalApp(terminal)) {
+      return { ok: false, error: `terminal must be null or one of ${Object.keys(TERMINAL_APP_DISPLAY_NAMES).join(', ')}` };
+    }
+    patch.terminal = terminal;
   }
   return { ok: true, patch };
 }

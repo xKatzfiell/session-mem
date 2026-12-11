@@ -9,6 +9,8 @@ export interface MenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Set on a choice list: shows a checkmark when true. Leave unset for plain actions. */
+  checked?: boolean;
 }
 
 interface MenuProps {
@@ -19,13 +21,15 @@ interface MenuProps {
   children: ReactNode;
   variant?: ButtonVariant;
   placement?: Placement;
+  /** Extra classes for the trigger (for example to join it to a neighbouring button). */
+  triggerClassName?: string;
 }
 
 /**
  * Button that opens a list of actions. Keyboard: ArrowDown/ArrowUp on the trigger opens it,
  * arrows move between items, Home/End jump, Enter/Space choose, Escape or Tab close it.
  */
-export function Menu({ label, items, children, variant = 'ghost', placement = 'bottom-end' }: MenuProps) {
+export function Menu({ label, items, children, variant = 'ghost', placement = 'bottom-end', triggerClassName }: MenuProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -89,6 +93,7 @@ export function Menu({ label, items, children, variant = 'ghost', placement = 'b
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
+        className={triggerClassName}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -124,7 +129,16 @@ export function Menu({ label, items, children, variant = 'ghost', placement = 'b
             }}
             className={`flex h-8 w-full cursor-pointer items-center rounded-md px-3 text-left text-13 hover:bg-active focus:bg-active focus:outline-none disabled:pointer-events-none disabled:opacity-50 ${item.danger ? 'text-danger' : 'text-primary'}`}
           >
-            {item.label}
+            <span className="flex-1">{item.label}</span>
+            {item.checked !== undefined && (
+              <span className="ml-3 flex w-3 justify-end text-secondary">
+                {item.checked && (
+                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12l5 5L20 7" />
+                  </svg>
+                )}
+              </span>
+            )}
           </button>
         ))}
       </Popover>

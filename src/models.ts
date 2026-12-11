@@ -118,6 +118,16 @@ export const TERMINAL_APP_DISPLAY_NAMES: Readonly<Record<TerminalApp, string>> =
   alacritty: 'Alacritty',
 };
 
+export function isTerminalApp(value: unknown): value is TerminalApp {
+  return typeof value === 'string' && Object.hasOwn(TERMINAL_APP_DISPLAY_NAMES, value);
+}
+
+/** An installed terminal app offered for Resume (macOS). */
+export interface TerminalOption {
+  id: TerminalApp;
+  name: string;
+}
+
 // MARK: - Session model
 
 /** `distantPast`: the mtime of a session whose time is unknown. */
@@ -359,6 +369,9 @@ export interface SessionDetailDTO {
   canDelete: boolean;
   canResume: boolean;
   resumeLabel: string;
+  /** Installed terminal apps to resume in (empty off macOS), and the one a plain Resume uses. */
+  terminals: TerminalOption[];
+  terminal: TerminalApp | null;
   transferTargets: TransferTargetDTO[];
   messages: Message[];
   telemetry: TelemetryDTO | null;

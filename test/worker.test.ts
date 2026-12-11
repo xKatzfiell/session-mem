@@ -14,6 +14,7 @@ import {
   type ProviderQuota,
   type ProviderUsageRow,
   type Session,
+  type TerminalApp,
   type UsageAnalyticsSnapshot,
 } from '../src/models.ts';
 import { currentPlatform } from '../src/platform.ts';
@@ -159,13 +160,18 @@ class FakeWorld implements SessionCache, TitleStore {
   }
 }
 
+/** Terminal apps the fake machine has installed (the real list is macOS only). */
+const FAKE_TERMINALS: TerminalApp[] = ['terminal', 'ghostty'];
+
 class FakeActions implements WorkerActions {
   openCalls: Session[] = [];
+  openTerminals: Array<TerminalApp | undefined> = [];
   transferCalls: Array<{ session: Session; target: AITool }> = [];
   deleteCalls: Session[] = [];
 
-  open(s: Session): { message: string } {
+  open(s: Session, _displayTitle: string, terminal?: TerminalApp): { message: string } {
     this.openCalls.push(s);
+    this.openTerminals.push(terminal);
     return { message: `Mock resumed ${s.tool}` };
   }
 
@@ -263,6 +269,14 @@ function makeDeps(world: FakeWorld, actions: FakeActions, settings: FakeSettings
       : null),
     resume: { canResume: () => true, label: () => 'Resume' },
     transferTargets: (source) => AI_TOOLS.filter((t) => t !== source && (t === 'claude' || t === 'codex')),
+    terminals: {
+      installed: () => FAKE_TERMINALS,
+      // Same rule as the real cli.ts: the saved choice while installed, else the default (Ghostty here).
+      current: () => {
+        const saved = settings.read().terminal;
+        return saved !== null && FAKE_TERMINALS.includes(saved) ? saved : 'ghostty';
+      },
+    },
   };
 }
 
@@ -994,6 +1008,78 @@ test('executor failures become 422 with the error message', async () => {
   }
 });
 
+test('open passes an installed terminal through, remembers it, and the next plain Resume uses it', async () => {
+  const h = await startHarness();
+  try {
+    const picked = await send(h.port, { method: 'POST', path: '/api/open', headers: auth, body: JSON.stringify({ session: CLAUDE_ID, terminal: 'terminal' }) });
+    assert.equal(picked.status, 200);
+    assert.equal(h.actions.openTerminals[0], 'terminal');
+    assert.equal(h.settings.value.terminal, 'terminal');
+
+    const plain = await send(h.port, { method: 'POST', path: '/api/open', headers: auth, body: JSON.stringify({ session: CLAUDE_ID }) });
+    assert.equal(plain.status, 200);
+    assert.equal(h.actions.openTerminals[1], 'terminal');
+    assert.equal(h.settings.value.terminal, 'terminal');
+  } finally {
+    await h.stop();
+  }
+});
+
+test('open rejects terminals that are not an installed app enum value, and launches nothing', async () => {
+  const h = await startHarness();
+  try {
+    const bodies = [
+      { session: CLAUDE_ID, terminal: 'kitty' },        // a real app, but not installed here
+      { session: CLAUDE_ID, terminal: 'osascript' },
+      { session: CLAUDE_ID, terminal: '/usr/bin/open' },
+      { session: CLAUDE_ID, terminal: 'Ghostty' },
+      { session: CLAUDE_ID, terminal: 'constructor' },
+      { session: CLAUDE_ID, terminal: 42 },
+      { session: CLAUDE_ID, terminal: ['ghostty'] },
+    ];
+    for (const body of bodies) {
+      const res = await send(h.port, { method: 'POST', path: '/api/open', headers: auth, body: JSON.stringify(body) });
+      assert.equal(res.status, 400, JSON.stringify(body));
+    }
+    assert.equal(h.actions.openCalls.length, 0);
+    assert.equal(h.settings.value.terminal, null);
+  } finally {
+    await h.stop();
+  }
+});
+
+test('a failed launch does not change the saved terminal', async () => {
+  const h = await startHarness();
+  h.actions.open = () => {
+    throw new Error('launch failed');
+  };
+  try {
+    const res = await send(h.port, { method: 'POST', path: '/api/open', headers: auth, body: JSON.stringify({ session: CLAUDE_ID, terminal: 'ghostty' }) });
+    assert.equal(res.status, 422);
+    assert.equal(h.settings.value.terminal, null);
+  } finally {
+    await h.stop();
+  }
+});
+
+test('session detail and settings list the installed terminals with names and the current default', async () => {
+  const h = await startHarness();
+  try {
+    const list = [{ id: 'terminal', name: 'Terminal' }, { id: 'ghostty', name: 'Ghostty' }];
+    const detail = await send(h.port, { path: `/api/sessions/${encodeURIComponent(CLAUDE_ID)}`, headers: auth });
+    assert.equal(detail.status, 200);
+    assert.deepEqual((detail.json().session as Record<string, unknown>).terminals, list);
+    assert.equal((detail.json().session as Record<string, unknown>).terminal, 'ghostty');
+
+    h.settings.value = { ...h.settings.value, terminal: 'terminal' };
+    const settings = await send(h.port, { path: '/api/settings', headers: auth });
+    assert.deepEqual(settings.json().terminals, list);
+    assert.equal(settings.json().terminal, 'terminal');
+  } finally {
+    await h.stop();
+  }
+});
+
 // MARK: - Delete, hide, unhide
 
 test('delete: only session IDs, bulk, forgets title state, and reports skipped shared sessions', async () => {
@@ -1368,7 +1454,7 @@ test('settings: auth, strict validation, 413 on big bodies, and a saved PUT is r
 
     const get = await send(h.port, { path: '/api/settings', headers: auth });
     assert.equal(get.status, 200);
-    assert.deepEqual(get.json().settings, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system' });
+    assert.deepEqual(get.json().settings, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
     // Installed agents plus any with sessions; the fake installs claude, codex and openbot.
     assert.deepEqual(
       (get.json().agents as Array<{ id: string; count: number }>).map((a) => [a.id, a.count]),
@@ -1383,11 +1469,11 @@ test('settings: auth, strict validation, 413 on big bodies, and a saved PUT is r
       assert.equal(res.status, 400, bad);
       assert.match(String(res.json().error), /.+/);
     }
-    assert.deepEqual(h.settings.value, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system' });
+    assert.deepEqual(h.settings.value, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
 
     const saved = await put('{"disabledTools":["codex"],"theme":"dark"}');
     assert.equal(saved.status, 200);
-    assert.deepEqual(saved.json().settings, { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark' });
+    assert.deepEqual(saved.json().settings, { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null });
     assert.deepEqual(h.settings.value.disabledTools, ['codex']);
 
     assert.equal((await send(h.port, { method: 'POST', path: '/api/settings', headers: auth, body: '{}' })).status, 405);

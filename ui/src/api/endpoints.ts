@@ -9,6 +9,7 @@ import type {
   PinResponse,
   SettingsPatch,
   SettingsSaveResponse,
+  TerminalApp,
   TransferResponseDTO,
   UnhideRequestDTO,
   UnhideResponseDTO,
@@ -47,8 +48,9 @@ export const readPaths = {
 // Writes. Session IDs only: the worker never accepts a path or command from the client.
 
 /** POST /api/open: opens (resumes) a session in its agent. */
-export function openSession(id: string): Promise<MutationResult<OpenResponseDTO>> {
-  return mutate('/api/open', { method: 'POST', body: { session: id } });
+/** POST /api/open. With `terminal`, resumes there (an installed app) and makes it the default. */
+export function openSession(id: string, terminal?: TerminalApp): Promise<MutationResult<OpenResponseDTO>> {
+  return mutate('/api/open', { method: 'POST', body: terminal ? { session: id, terminal } : { session: id } });
 }
 
 /** POST /api/transfer: hands the session to another agent. `clipboardMarkdown` is set when a handoff was made. */

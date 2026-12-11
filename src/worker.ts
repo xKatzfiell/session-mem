@@ -18,12 +18,16 @@ import {
   AI_TOOLS,
   AI_TOOL_INFO,
   DISTANT_PAST,
+  TERMINAL_APP_DISPLAY_NAMES,
   canDelete,
+  isTerminalApp,
   type AITool,
   type ProviderQuota,
   type ProviderUsageRow,
   type Session,
   type TelemetryDTO,
+  type TerminalApp,
+  type TerminalOption,
   type UsageAnalyticsSnapshot,
 } from './models.ts';
 import { SessionWatcher } from './watcher.ts';
@@ -74,7 +78,8 @@ export interface TitleStore {
 
 /** `WorkerActionExecutor`. Throws on failure (the worker answers 422 with the message). */
 export interface WorkerActions {
-  open(session: Session, displayTitle: string): { message: string } | Promise<{ message: string }>;
+  /** `terminal` is an installed terminal app (macOS); undefined uses the default. */
+  open(session: Session, displayTitle: string, terminal?: TerminalApp): { message: string } | Promise<{ message: string }>;
   transfer(
     session: Session,
     target: AITool,
@@ -118,6 +123,11 @@ export interface WorkerDeps {
   };
   /** Installed agents other than `source` that a session can be transferred to. */
   transferTargets(source: AITool): AITool[];
+  /** macOS terminal apps for Resume: the installed ones, and the one a plain Resume uses. Absent elsewhere. */
+  terminals?: {
+    installed(): TerminalApp[];
+    current(): TerminalApp | undefined;
+  };
   /** FTS5 index for search; synced by the session cache reload. Omitted means the in-memory scan. */
   search?: SessionSearch;
 }
@@ -1034,6 +1044,7 @@ export class WorkerServer {
         canDelete: canDelete(session),
         canResume: this.deps.resume.canResume(session),
         resumeLabel: this.deps.resume.label(session),
+        ...this.terminalDTO(),
         transferTargets: this.transferTargetDTOs(session),
         messages: session.messages,
         telemetry: this.deps.telemetry(session),
@@ -1041,12 +1052,30 @@ export class WorkerServer {
     });
   }
 
+  /** The macOS terminals to offer (id and name), and the one a plain Resume uses (null when there are none). */
+  private terminalDTO(): { terminals: TerminalOption[]; terminal: TerminalApp | null } {
+    return {
+      terminals: (this.deps.terminals?.installed() ?? []).map((id) => ({ id, name: TERMINAL_APP_DISPLAY_NAMES[id] })),
+      terminal: this.deps.terminals?.current() ?? null,
+    };
+  }
+
   private async handleOpen(request: ParsedRequest): Promise<WorkerResponse> {
-    // Strict: only `session` is read. Extra fields such as `command` are ignored.
+    // Strict: only `session` and `terminal` are read. Extra fields such as `command` are ignored.
     const parsed = parseJSON(request.body);
-    const session = parsed.ok && isObject(parsed.value) ? optionalString(parsed.value, 'session') : 'invalid';
-    if (session === 'invalid' || session === undefined) {
-      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>"}');
+    const obj = parsed.ok && isObject(parsed.value) ? parsed.value : undefined;
+    const session = obj ? optionalString(obj, 'session') : 'invalid';
+    const terminal = obj ? optionalString(obj, 'terminal') : 'invalid';
+    if (session === 'invalid' || terminal === 'invalid' || session === undefined) {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>","terminal"?:"<app>"}');
+    }
+    // A fixed enum, and only apps that are installed: the client never sends a path or a command.
+    let chosen: TerminalApp | undefined;
+    if (terminal !== undefined) {
+      if (!isTerminalApp(terminal) || !(this.deps.terminals?.installed() ?? []).includes(terminal)) {
+        return errorResponse(400, 'Bad Request', 'Terminal is not an installed terminal app');
+      }
+      chosen = terminal;
     }
     const sessionId = session.trim();
     if (sessionId === '') return errorResponse(400, 'Bad Request', 'Missing session id');
@@ -1056,7 +1085,11 @@ export class WorkerServer {
     if (!match) return errorResponse(404, 'Not Found', 'Session not found');
 
     try {
-      const result = await this.deps.actions.open(match, snapshot.titles.displayTitle(match));
+      const result = await this.deps.actions.open(
+        match, snapshot.titles.displayTitle(match), chosen ?? this.deps.terminals?.current(),
+      );
+      // The terminal the user picked becomes the default for the next Resume.
+      if (chosen !== undefined) this.deps.settings.update({ terminal: chosen });
       return jsonResponse(200, 'OK', { ok: true, message: result.message });
     } catch (error) {
       return errorResponse(422, 'Unprocessable Entity', errorMessage(error));
@@ -1361,7 +1394,7 @@ export class WorkerServer {
     const off = new Set<string>(prefs.disabledTools);
     const agents = AI_TOOLS.filter((tool) => installed.has(tool) || (counts.get(tool) ?? 0) > 0 || off.has(tool))
       .map((tool) => ({ id: tool, name: toolName(tool), count: counts.get(tool) ?? 0 }));
-    return jsonResponse(200, 'OK', { settings: prefs, agents });
+    return jsonResponse(200, 'OK', { settings: prefs, agents, ...this.terminalDTO() });
   }
 
   private async handlePutSettings(request: ParsedRequest): Promise<WorkerResponse> {

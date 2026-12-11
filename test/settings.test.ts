@@ -96,12 +96,18 @@ test('the MCP preference reader uses the settings file in the support dir, or th
   const home = mkdtempSync(join(tmpdir(), 'sessionmem-settings-mcp-'));
   tmpRoots.push(home);
   const ctx: PlatformContext = { platform: 'linux', homeDir: home, env: { XDG_CONFIG_HOME: join(home, 'cfg') } };
-  const prefs = mcpDepsFor(ctx).preferences;
-  assert.deepEqual(await prefs(), {
-    disabledTools: new Set(), hideOpenBotDuplicates: true, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 12_000,
-  });
-  updateSettings(paths(ctx).settingsPath, { disabledTools: ['qwen'], hideOpenBotDuplicates: false });
-  const saved = await prefs();
-  assert.deepEqual([...saved.disabledTools], ['qwen']);
-  assert.equal(saved.hideOpenBotDuplicates, false);
+  const deps = mcpDepsFor(ctx);
+  try {
+    const prefs = deps.preferences;
+    assert.deepEqual(await prefs(), {
+      disabledTools: new Set(), hideOpenBotDuplicates: true, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 12_000,
+    });
+    updateSettings(paths(ctx).settingsPath, { disabledTools: ['qwen'], hideOpenBotDuplicates: false });
+    const saved = await prefs();
+    assert.deepEqual([...saved.disabledTools], ['qwen']);
+    assert.equal(saved.hideOpenBotDuplicates, false);
+  } finally {
+    // mcpDepsFor opens the search index; Windows cannot delete the temp home while it is open.
+    deps.search?.close?.();
+  }
 });

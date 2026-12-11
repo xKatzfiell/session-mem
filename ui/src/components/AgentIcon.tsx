@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+// Icons are cached for a day; bump this when a file in web/icons/ changes (the worker ignores the query).
+const ICON_VERSION = 3;
 // Icon files in web/icons/. Tools without a file (goose, gemini uses antigravity) fall back to a letter.
 const ICONS: Record<string, { light: string; dark: string }> = {
   claude: { light: 'claude', dark: 'claude' },
@@ -33,7 +35,7 @@ export function AgentIcon({ tool, size = 16 }: { tool: string; size?: number }) 
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <img
-        src={`/icons/${icon.light}.png`}
+        src={`/icons/${icon.light}.png?v=${ICON_VERSION}`}
         alt=""
         width={size}
         height={size}
@@ -42,7 +44,7 @@ export function AgentIcon({ tool, size = 16 }: { tool: string; size?: number }) 
         className="block dark:hidden"
       />
       <img
-        src={`/icons/${icon.dark}.png`}
+        src={`/icons/${icon.dark}.png?v=${ICON_VERSION}`}
         alt=""
         width={size}
         height={size}

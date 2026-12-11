@@ -1,49 +1,188 @@
-# SessionMem
+<p align="center">
+  <strong>SessionMem</strong>
+</p>
 
-SessionMem reads, searches, resumes and transfers sessions from local AI coding agents: Claude Code, Codex, Antigravity/Gemini, OpenBot, OpenCode, Qwen, Cursor, Copilot, Ollama, Pi, Hermes and Goose.
+<h1 align="center">Your past AI coding sessions, searchable from every agent.</h1>
 
-It ships as a `sessionmem` CLI with an MCP stdio server and a localhost web UI. Works on macOS, Linux and Windows.
+<p align="center">
+  SessionMem reads the transcripts that your local AI coding agents already write, then lets you search, resume and transfer them, from a localhost web UI or from the agents themselves over MCP.
+</p>
+
+<p align="center">
+  <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg">
+  <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-0-blue.svg">
+  <img alt="Platforms: macOS, Linux, Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> •
+  <a href="#how-it-works">How it works</a> •
+  <a href="#features">Features</a> •
+  <a href="#mcp-tools">MCP tools</a> •
+  <a href="#web-ui-tour">Web UI</a> •
+  <a href="#configuration">Configuration</a> •
+  <a href="#privacy-and-security">Privacy</a> •
+  <a href="#token-cost">Token cost</a> •
+  <a href="#development">Development</a> •
+  <a href="docs/comparison.md">Comparison</a>
+</p>
+
+---
 
 ## Install
 
-Requires Node.js 22.13 or newer. Until the package is published to npm, install from a release tarball:
+Requires **Node.js 22.13 or newer**. The package is not on npm yet, so install from a release tarball:
 
 ```sh
 npm i -g ./sessionmem-<version>.tgz
 ```
 
-Download the `.tgz` (and `SHA256SUMS.txt`) from the GitHub Releases page of `xKatzfiell/session-mem`.
+Download the `.tgz` and `SHA256SUMS.txt` from the GitHub Releases page of `xKatzfiell/session-mem`.
 
-## Use
-
-Register the MCP server with every supported agent found on this machine:
+Then register SessionMem with every supported agent it finds on this machine:
 
 ```sh
 sessionmem install          # undo with: sessionmem uninstall
 ```
 
-Start the local web UI:
+Open the web UI:
 
 ```sh
 sessionmem serve            # prints http://127.0.0.1:<port>/?token=...
 ```
 
-The first visit needs the `?token=` link. The token is saved and reused, so the bare `http://127.0.0.1:<port>/` URL works afterwards. Use `--port <N>` to pin the port (default 38701), and `--no-open` to skip opening the browser.
+The first visit needs the `?token=` link. The token is saved, so the bare URL works afterwards.
 
-Other commands: `sessionmem mcp` (MCP stdio server), `sessionmem version`, `sessionmem help`.
+## Why SessionMem?
 
-## Privacy
+- **It reads what is already on disk.** Sessions are read from each agent's own transcripts and databases. Nothing has to be recorded or compressed in advance, so history from before the install is available.
+- **No model calls.** SessionMem never sends transcripts to an LLM and has no observer agent running in the background.
+- **Read-only.** External agent databases are opened read-only. Deleting a session moves that session's own files to the Trash after confirmation.
+- **One index, many agents.** The same search covers all 12 supported agents, and sessions can be transferred to another agent.
+- **Small and local.** Zero runtime npm dependencies, loopback-only web UI, and a small fixed token footprint in each agent.
 
-- Local only. The web UI binds to `127.0.0.1` and requires a per-install Bearer token. Host and Origin headers are checked.
-- Read-only access to agent data. External databases (OpenBot, Antigravity, OpenCode, Ollama) are opened read-only and never written.
-- Delete moves a session's files to the Trash, after confirmation. Sessions that share a database can only be hidden, not deleted.
-- Nothing is sent over the network by SessionMem itself.
+Detailed, sourced comparison with claude-mem, including when claude-mem is the better choice: [docs/comparison.md](docs/comparison.md).
 
-## Develop
+## How it works
+
+```
+ Claude Code  Codex  Copilot  Cursor  ...      (agents write their own transcripts)
+      |        |       |        |
+      v        v       v        v
+ +--------------------------------------------------+
+ | Readers: one per agent (src/readers/*.ts)        |
+ | external stores opened read-only                 |
+ +--------------------------------------------------+
+      |                              |
+      v                              v
+ MCP stdio server                 Local web worker
+ `sessionmem mcp`                 `sessionmem serve`
+ sessions_list / search / read    127.0.0.1 only, Bearer token,
+ read-only, redacted output       Host/Origin checks, CSP
+      |                              |
+      v                              v
+ Your agent asks for context      You browse, search, resume,
+ when it needs it                 transfer, link and hide sessions
+```
+
+1. **Agents keep writing their transcripts**, as they do today.
+2. **SessionMem indexes them** in its own SQLite FTS5 index, with a separate cache of token and cost numbers. It never writes to the agents' data.
+3. **Two front ends read the same index**: the MCP server, which agents call on demand, and the web UI, which you use directly. `sessionmem mcp` also starts the local worker in the background if none is running, unless `SESSIONMEM_NO_AUTO_SERVE=1` is set.
+
+## Features
+
+- **12 agents**: Claude Code, Codex, Antigravity/Gemini, OpenBot, OpenCode, Qwen, Cursor, Copilot, Ollama, Pi, Hermes and Goose.
+- **Search** over titles, paths and transcripts, with an FTS5 index. Turkish and English text are both handled: queries fold case and dotted or dotless `i`, and common Turkish and English suffixes are matched by stem. Three or more terms rank by BM25.
+- **Resume** a session in its own agent, using the command that agent supports (for example `claude --resume`).
+- **Transfer** a session to another agent. SessionMem builds a handoff Markdown from the source transcript and either copies it to the clipboard or writes it to a handoff file, depending on the target.
+- **Links**: a graph of transfers and of MCP reads, so you can see how chats connect.
+- **Usage and quota**: per-session token, cost and duration figures, and quota rings for Claude Code's 5-hour and 7-day windows. Quota data comes from Claude Code's status line JSON, cached locally.
+- **Pin and hide** sessions. Sessions that share a database can only be hidden, not deleted.
+- **Secret redaction** on every output boundary (MCP results, worker JSON and handoff files). `<private>...</private>` blocks, PEM private keys, common token shapes and `key=value` pairs with secret-like names are masked.
+- **Opt-in SessionStart hook** for Claude Code (`sessionmem install --context-hook`) that adds recent sessions from the current folder, capped at 8 sessions and 1,500 characters.
+
+## MCP tools
+
+`sessionmem mcp` runs a read-only MCP stdio server with three tools. The server sends short usage instructions (about 420 characters) to the agent on connect.
+
+| Tool | What it does | Main parameters |
+|------|--------------|-----------------|
+| `sessions_list` | Recent sessions, newest first | `tool`, `project`, `since`, `until`, `pinned_only`, `limit` (max 50), `preview_messages` (max 6), `preview_max_chars` |
+| `sessions_search` | Full-text search over titles, paths and transcripts | `query` (required), `tool`, `project`, `since`, `until`, `limit` (max 25), `context_messages` (max 2), `context_max_chars` |
+| `sessions_read` | Reads one session when previews are not enough | `session_id` (required; composite id, raw id or 6+ character prefix), `mode` (`outline`), `around_message`, `offset`, `limit`, `max_chars` (max 48,000), `per_message_max_chars`, `include_injected`, `include_tools` (`errors` or `summary`) |
+
+`since` and `until` take ISO dates in local time and filter on the session's modified time. The intended flow is: list or search, then read only what is needed.
+
+## Web UI tour
+
+The worker serves two front ends from the same API:
+
+- **`/app`**: the React UI (Tailwind v4, Vite). It has a left rail with the quota rings and view switches, a sidebar with agent chips, search and the session list, and a main area for the session detail, the Links graph, Usage and Settings. Cmd/Ctrl+B toggles the sidebar.
+- **`/`**: the legacy single-page UI, kept until every view has reached parity with `/app`.
+
+Both are bound to `127.0.0.1` and need the per-install token.
+
+## Configuration
+
+SessionMem keeps its own state in a support folder. On macOS that is `~/Library/Application Support/SessionMem/`; on Linux it is under `$XDG_CONFIG_HOME/sessionmem` (or `~/.config/sessionmem`); on Windows it is under `%APPDATA%`.
+
+`settings.json` in that folder holds three keys. Unknown keys are rejected by the settings API, and invalid values fall back to the defaults.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `disabledTools` | `[]` | Agent ids to hide everywhere (list of agent ids) |
+| `hideOpenBotDuplicates` | `true` | Hide OpenBot sessions that OpenBot manages itself, so they are not listed twice |
+| `theme` | `"system"` | `"system"`, `"light"` or `"dark"` |
+
+Commands:
+
+| Command | Effect |
+|---------|--------|
+| `sessionmem install` | Adds the `sessionmem` MCP entry to each agent found on this machine. Only that entry is written; other keys and servers are kept |
+| `sessionmem install --context-hook` | Opt-in: adds the Claude Code SessionStart hook that runs `sessionmem context` |
+| `sessionmem install-quota-hook` | Wires Claude Code's status line to feed the quota rings |
+| `sessionmem uninstall` | Removes the MCP entries, any old agent rule blocks and the context hook |
+| `sessionmem uninstall --context-hook` | Removes only the context hook |
+| `sessionmem serve --port <N> --no-open` | Pins the port (default is a per-user port in 38700-38799; 38701 for uid 501 on macOS and Linux) and skips opening the browser |
+| `sessionmem mcp` | Runs the MCP stdio server; agents launch this |
+
+`install` writes the absolute `node` executable and CLI script paths into agent configs, so GUI-launched agents without `node` on PATH can still start the server. After a Node upgrade that moves the executable (for example with nvm), run `sessionmem install` again.
+
+## Privacy and security
+
+- **Local only.** SessionMem's source makes no outbound network requests (no HTTP client code reaches a remote host). The worker binds to `127.0.0.1`, its own health check talks to that loopback address only, and the quota and usage readers work from local files.
+- **Token and host checks.** Every `/api/*` route needs a per-install Bearer token (stored with mode `0600`). The worker checks `Host` and `Origin`, and API calls take a session id, never a path or command from the client.
+- **Strict CSP on `/app`.** Scripts and styles are same-origin only. The legacy `/` page uses a looser CSP that allows inline script and style, so use `/app` where possible.
+- **Read-only sources.** External databases (OpenBot, Antigravity, OpenCode, Ollama) are opened read-only. When no `-wal`, `-shm` or `-journal` sidecar exists they are opened immutable, so SessionMem does not create sidecar files next to them.
+- **Own data only.** SessionMem's own files (`search-v3.sqlite`, the telemetry index, `titles.json`, `settings.json`, `worker.json`, handoffs) live in its support folder.
+- **Output redaction.** Secrets are masked before they reach an agent or the browser. This applies to output, not to the agents' own transcripts, which SessionMem does not rewrite.
+
+## Token cost
+
+Numbers below are measured from this build with `sessionmem mcp` (`tools/list` and `initialize` responses):
+
+| Item | Size |
+|------|------|
+| Server instructions sent on connect | 423 characters |
+| Tool schemas (3 tools, JSON) | 2,120 characters |
+| `sessions_list` / `sessions_search` / `sessions_read` schema | 608 / 586 / 922 characters |
+| Opt-in SessionStart context block | capped at 1,500 characters |
+| Largest single read | 48,000 characters (hard cap, `sessions_read max_chars`) |
+
+SessionMem does not add a rule block to any agent instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`). It only strips a rule block that an older version left behind. Tool results are budgeted per call, so the cost of a search is set by the `limit` and budget parameters the agent chooses.
+
+## Development
 
 ```sh
-npm ci
-npm run typecheck
-npm test
-npm run build        # writes dist/cli.js
+npm ci                 # install dev dependencies
+npm run typecheck      # tsc for src/ and tsc for ui/
+npm test               # node:test over test/**/*.test.ts
+npm run build          # tsc -> dist/, then the Vite build of /app
+npm run ui:dev         # Vite dev server for the React UI
+node dist/cli.js version
 ```
+
+- Runtime code is erasable TypeScript only (no `enum`, `namespace` or parameter properties). Tests run `.ts` files directly, and imports use `.ts` extensions.
+- Tests use temporary fixtures through injectable paths. They never read the live `~/.claude` or similar folders.
+- CI (`.github/workflows/ci.yml`) runs typecheck, tests, build and a CLI smoke test on macOS 15, Ubuntu 24.04 and Windows, with Node 22 and 24.
+- Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which attaches the `npm pack` tarball to a GitHub Release.

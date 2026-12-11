@@ -26,6 +26,7 @@ export const SERVER_INSTRUCTIONS = [
   '- Recent chat: sessions_list(tool, limit=1, preview_messages=4). Answer from the preview if enough.',
   '- Topic: sessions_search(query, limit=3, context_messages=1). Answer from the context if enough.',
   '- sessions_read only if still insufficient; mode="outline" for long or unclear sessions.',
+  '- Time questions: use since/until.',
 ].join('\n');
 
 // MARK: - Injected data
@@ -97,6 +98,45 @@ function intArg(v: unknown): number | undefined {
   if (typeof v === 'number') return Number.isFinite(v) ? Math.trunc(v) : undefined;
   if (typeof v === 'string' && /^[+-]?\d+$/.test(v)) return Number(v);
   return undefined;
+}
+
+const TIME_ARG = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** A date (whole local day) or datetime (its minute/second); no offset means local time. `end` is exclusive. */
+function parseTimeArg(v: unknown): { start: number; end: number } | undefined {
+  const m = typeof v === 'string' ? TIME_ARG.exec(v) : null;
+  if (!m) return undefined;
+  const [y, mo, d] = [m[1], m[2], m[3]].map(Number);
+  const cal = new Date(Date.UTC(y, mo - 1, d)); // calendar check is zone-free and rejects 2026-02-30
+  if (cal.getUTCFullYear() !== y || cal.getUTCMonth() !== mo - 1 || cal.getUTCDate() !== d) return undefined;
+  if (m[4] === undefined) {
+    return { start: new Date(y, mo - 1, d).getTime(), end: new Date(y, mo - 1, d + 1).getTime() };
+  }
+  const [h, mi, s] = [m[4], m[5], m[6] ?? '0'].map(Number);
+  if (h > 23 || mi > 59 || s > 59) return undefined;
+  const ms = m[7] === undefined ? 0 : Number(m[7].slice(1).padEnd(3, '0'));
+  const start = m[8] === undefined ? new Date(y, mo - 1, d, h, mi, s, ms).getTime() : Date.parse(v as string);
+  if (Number.isNaN(start)) return undefined;
+  const unit = m[7] !== undefined ? 1 : m[6] !== undefined ? 1_000 : 60_000;
+  return { start, end: start + unit };
+}
+
+/** since/until window on `Session.modified` (the only time field a session has). Inclusive of both ends' units. */
+function timeFilter(args: Args): { from: number; to: number; error?: string } {
+  const bad = (name: string) => `Invalid '${name}': use a local ISO date or datetime, e.g. 2026-12-11 or 2026-12-11T02:00.`;
+  const out = { from: -Infinity, to: Infinity };
+  if (args.since !== undefined) {
+    const t = parseTimeArg(args.since);
+    if (!t) return { ...out, error: bad('since') };
+    out.from = t.start;
+  }
+  if (args.until !== undefined) {
+    const t = parseTimeArg(args.until);
+    if (!t) return { ...out, error: bad('until') };
+    out.to = t.end;
+  }
+  if (out.from >= out.to) return { ...out, error: "'since' must be earlier than 'until'." };
+  return out;
 }
 
 function boolArg(v: unknown): boolean | undefined {
@@ -243,6 +283,14 @@ const tools = [
         project: {
           type: 'string',
         },
+        since: {
+          type: 'string',
+          description: 'ISO, local.',
+        },
+        until: {
+          type: 'string',
+          description: 'ISO, local.',
+        },
         pinned_only: {
           type: 'boolean',
         },
@@ -276,6 +324,12 @@ const tools = [
           type: 'string',
         },
         project: {
+          type: 'string',
+        },
+        since: {
+          type: 'string',
+        },
+        until: {
           type: 'string',
         },
         limit: {
@@ -451,6 +505,8 @@ export class McpServer {
     if (rawTool && toolFilter === undefined) {
       return toolResult(`Unknown agent '${rawTool}'. Valid agents: ${AI_TOOLS.join(', ')}.`, true);
     }
+    const time = timeFilter(args);
+    if (time.error) return toolResult(time.error, true);
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
     const pinnedOnly = boolArg(args.pinned_only) ?? false;
     const limit = clamp(intArg(args.limit) ?? 8, 1, 50);
@@ -460,6 +516,7 @@ export class McpServer {
     const matching = sessions.filter((s) => {
       if (toolFilter !== undefined && s.tool !== toolFilter) return false;
       if (projectFilter && !s.cwd.toLowerCase().includes(projectFilter)) return false;
+      if (s.modified.getTime() < time.from || s.modified.getTime() >= time.to) return false;
       if (pinnedOnly && !titles.pinned.has(s.id)) return false;
       return true;
     });
@@ -510,6 +567,8 @@ export class McpServer {
     const rawTool = strArg(args.tool);
     const toolFilter = parseTool(args.tool);
     if (rawTool && toolFilter === undefined) return toolResult(`Unknown agent '${rawTool}'.`, true);
+    const time = timeFilter(args);
+    if (time.error) return toolResult(time.error, true);
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
     const limit = clamp(intArg(args.limit) ?? 5, 1, 25);
     const contextMessages = clamp(intArg(args.context_messages) ?? 0, 0, 2);
@@ -536,6 +595,7 @@ export class McpServer {
     for (const s of pool) {
       if (toolFilter !== undefined && s.tool !== toolFilter) continue;
       if (projectFilter && !s.cwd.toLowerCase().includes(projectFilter)) continue;
+      if (s.modified.getTime() < time.from || s.modified.getTime() >= time.to) continue;
 
       const title = displayTitle(titles, s);
       const visible = s.messages.filter((m) => !m.isInjected);

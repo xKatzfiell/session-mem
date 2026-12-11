@@ -422,3 +422,102 @@ test('stdio loop answers each line in order, skips blanks and notifications, and
   assert.equal(JSON.parse(written[1]).id, 2);
   assert.ok(written.every((w) => w.endsWith('\n')));
 });
+
+// since/until: local-time date or datetime on Session.modified (the only time a session has).
+// Expected instants use local constructors, so the assertions hold in any zone.
+function at(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): Date {
+  return new Date(y, mo - 1, d, h, mi, s);
+}
+
+function timeFixture() {
+  const mk = (id: string, modified: Date, tool: AITool = 'claude') => sess(id, [msg(0, 'user', 'hello world')], { modified, tool });
+  return [
+    mk('before-day', at(2026, 12, 10, 23, 59, 59)),
+    mk('day-start', at(2026, 12, 11, 0, 0, 0)),
+    mk('day-end', at(2026, 12, 11, 23, 59, 59)),
+    mk('next-day', at(2026, 12, 12, 0, 0, 0)),
+  ];
+}
+
+async function listedIds(server: McpServer, args: Record<string, unknown>): Promise<string[]> {
+  const raw = await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_list', arguments: { limit: 50, ...args } } }));
+  const text = JSON.parse(raw!).result.content[0].text as string;
+  return [...text.matchAll(/^- [^:\s]+:[^:\s]+:(\S+) \|/gm)].map((m) => m[1]).sort();
+}
+
+test('since/until: date-only covers whole local days, end-exclusive at the next midnight', async () => {
+  const { server } = makeServer({ sessions: timeFixture() });
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11', until: '2026-12-11' }), ['day-end', 'day-start']);
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11' }), ['day-end', 'day-start', 'next-day']);
+  assert.deepEqual(await listedIds(server, { until: '2026-12-10' }), ['before-day']);
+});
+
+test('since/until: datetime at minute precision; until covers its whole minute', async () => {
+  const sessions = [
+    sess('m-0159', [msg(0, 'user', 'x')], { modified: at(2026, 12, 11, 1, 59, 59) }),
+    sess('m-0200', [msg(0, 'user', 'x')], { modified: at(2026, 12, 11, 2, 0, 0) }),
+    sess('m-0200-30', [msg(0, 'user', 'x')], { modified: at(2026, 12, 11, 2, 0, 30) }),
+    sess('m-0201', [msg(0, 'user', 'x')], { modified: at(2026, 12, 11, 2, 1, 0) }),
+  ];
+  const { server } = makeServer({ sessions });
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11T02:00', until: '2026-12-11T02:00' }), ['m-0200', 'm-0200-30']);
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11T02:00:30' }), ['m-0200-30', 'm-0201']);
+});
+
+test('since/until: explicit offset is an exact instant; overlap is judged on last activity (boundaries inclusive at since)', async () => {
+  const sessions = [sess('edge', [msg(0, 'user', 'x')], { modified: at(2026, 12, 11, 2, 0, 0) })];
+  const { server } = makeServer({ sessions });
+  // Same instant written as UTC, so the local-time reading and the offset reading must agree.
+  const utc = at(2026, 12, 11, 2, 0, 0).toISOString();
+  assert.deepEqual(await listedIds(server, { since: utc }), ['edge']);
+  assert.deepEqual(await listedIds(server, { until: utc }), ['edge']);
+  assert.deepEqual(await listedIds(server, { until: at(2026, 12, 11, 1, 59, 59).toISOString() }), []);
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11T02:00:00.001' }), []);
+  assert.deepEqual(await listedIds(server, { since: '2026-12-11T02:00' }), ['edge']);
+});
+
+test('since/until: invalid input is a clear tool error', async () => {
+  const { server } = makeServer({ sessions: timeFixture() });
+  const err = async (args: Record<string, unknown>) => {
+    const raw = await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_search', arguments: { query: 'hello', ...args } } }));
+    return JSON.parse(raw!).result;
+  };
+  for (const bad of ['2026-02-30', '2026-12-11T25:00', '2026-12-11T02:60', 'yesterday', '20261211', '2026-12-11 02:00', '2026-12-11T02:00+5', '', 5, null]) {
+    const r = await err({ since: bad });
+    assert.equal(r.isError, true, `since ${JSON.stringify(bad)} must be rejected`);
+    assert.match(r.content[0].text, /^Invalid 'since': use a local ISO date or datetime/);
+  }
+  const untilBad = await err({ until: '2026-13-01' });
+  assert.equal(untilBad.isError, true);
+  assert.match(untilBad.content[0].text, /^Invalid 'until'/);
+  const reversed = await err({ since: '2026-12-12', until: '2026-12-11' });
+  assert.equal(reversed.isError, true);
+  assert.match(reversed.content[0].text, /earlier than 'until'/);
+  // Tool-level error for list too, not just search.
+  const raw = await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'sessions_list', arguments: { since: 'nope' } } }));
+  assert.equal(JSON.parse(raw!).result.isError, true);
+});
+
+test('since/until combine with the tool filter in list and search', async () => {
+  const sessions = [
+    ...timeFixture(),
+    sess('codex-in', [msg(0, 'user', 'hello world')], { tool: 'codex', modified: at(2026, 12, 11, 10) }),
+    sess('codex-out', [msg(0, 'user', 'hello world')], { tool: 'codex', modified: at(2026, 12, 9, 10) }),
+  ];
+  const { server, call } = makeServer({ sessions });
+  assert.deepEqual(await listedIds(server, { tool: 'codex', since: '2026-12-11' }), ['codex-in']);
+  assert.deepEqual(await listedIds(server, { tool: 'claude', since: '2026-12-11', until: '2026-12-11' }), ['day-end', 'day-start']);
+  const hits = await call('sessions_search', { query: 'hello', tool: 'codex', since: '2026-12-11', until: '2026-12-11' });
+  assert.ok(hits.includes('- codex:standard:codex-in |'), hits);
+  assert.ok(!hits.includes('codex-out'), hits);
+  assert.ok(!hits.includes('claude:standard:day-start'), 'tool filter still applies');
+});
+
+test('since/until: no filter args keeps the old behaviour; tools/list schema stays small', async () => {
+  const { server } = makeServer({ sessions: timeFixture() });
+  assert.equal((await listedIds(server, {})).length, 4);
+  const list = JSON.parse((await server.handleRawLine('{"jsonrpc":"2.0","id":9,"method":"tools/list"}'))!);
+  assert.ok(JSON.stringify(list.result.tools).length < 2150);
+  assert.ok(list.result.tools[0].inputSchema.properties.since);
+  assert.ok(list.result.tools[1].inputSchema.properties.until);
+});

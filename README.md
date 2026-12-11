@@ -115,10 +115,7 @@ Detailed, sourced comparison with claude-mem, including when claude-mem is the b
 
 ## Web UI tour
 
-The worker serves two front ends from the same API:
-
-- **`/app`**: the React UI (Tailwind v4, Vite). It has a left rail with the quota rings and view switches, a sidebar with agent chips, search and the session list, and a main area for the session detail, the Links graph, Usage and Settings. Cmd/Ctrl+B toggles the sidebar.
-- **`/`**: the legacy single-page UI, kept until every view has reached parity with `/app`.
+The worker serves the web UI at `/` (React, Tailwind v4, Vite). It has a left rail with the quota rings and view switches, a sidebar with agent chips, search and the session list, and a main area for the session detail, the Links graph, Usage and Settings. Cmd/Ctrl+B toggles the sidebar. `/app` redirects to `/`.
 
 Both are bound to `127.0.0.1` and need the per-install token.
 
@@ -152,7 +149,7 @@ Commands:
 
 - **Local only.** SessionMem's source makes no outbound network requests (no HTTP client code reaches a remote host). The worker binds to `127.0.0.1`, its own health check talks to that loopback address only, and the quota and usage readers work from local files.
 - **Token and host checks.** Every `/api/*` route needs a per-install Bearer token (stored with mode `0600`). The worker checks `Host` and `Origin`, and API calls take a session id, never a path or command from the client.
-- **Strict CSP on `/app`.** Scripts and styles are same-origin only. The legacy `/` page uses a looser CSP that allows inline script and style, so use `/app` where possible.
+- **Strict CSP.** Scripts and styles are same-origin only, with no inline code anywhere.
 - **Read-only sources.** External databases (OpenBot, Antigravity, OpenCode, Ollama) are opened read-only. When no `-wal`, `-shm` or `-journal` sidecar exists they are opened immutable, so SessionMem does not create sidecar files next to them.
 - **Own data only.** SessionMem's own files (`search-v3.sqlite`, the telemetry index, `titles.json`, `settings.json`, `worker.json`, handoffs) live in its support folder.
 - **Output redaction.** Secrets are masked before they reach an agent or the browser. This applies to output, not to the agents' own transcripts, which SessionMem does not rewrite.
@@ -177,8 +174,8 @@ SessionMem does not add a rule block to any agent instruction file (`CLAUDE.md`,
 npm ci                 # install dev dependencies
 npm run typecheck      # tsc for src/ and tsc for ui/
 npm test               # node:test over test/**/*.test.ts
-npm run build          # tsc -> dist/, then the Vite build of /app
-npm run ui:dev         # Vite dev server for the React UI
+npm run build          # tsc -> dist/, then the Vite build of the UI into web/app/
+npm run ui:dev         # Vite dev server for the UI (npm run ui:build builds it alone)
 node dist/cli.js version
 ```
 

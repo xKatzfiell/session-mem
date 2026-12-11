@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -280,6 +280,18 @@ function makeDeps(world: FakeWorld, actions: FakeActions, settings: FakeSettings
   };
 }
 
+/** A `web/` folder shaped like the build (`app/index.html`, `app/assets/`, real icons). Own copy: CI tests run before `npm run build`. */
+function fixtureWeb(indexHtml = '<!doctype html><title>SessionMem</title><body>UI</body>'): string {
+  const dir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
+  tmpRoots.push(dir);
+  mkdirSync(join(dir, 'app', 'assets'), { recursive: true });
+  writeFileSync(join(dir, 'app', 'index.html'), indexHtml);
+  writeFileSync(join(dir, 'app', 'assets', 'index-abc.js'), 'console.log(1)');
+  writeFileSync(join(dir, 'app', 'assets', 'index-abc.css'), 'body{}');
+  cpSync(new URL('../web/icons/', import.meta.url), join(dir, 'icons'), { recursive: true });
+  return dir;
+}
+
 interface Harness {
   server: WorkerServer;
   world: FakeWorld;
@@ -304,8 +316,7 @@ async function startHarness(
       token: TOKEN,
       version: '9.9.9-test',
       homeDir: '/home/tester',
-      webUIHtml: '<!doctype html><html><title>SessionMem</title><body>UI</body></html>',
-      ...(options.webDir ? { webDir: options.webDir } : {}),
+      webDir: options.webDir ?? fixtureWeb(),
       watch: { roots: options.roots ?? [] },
       watchDebounceMs: options.debounceMs ?? 20,
       heartbeatMs: 60_000,
@@ -708,8 +719,7 @@ test('root serves the UI with the security headers and no session data', async (
     assert.ok(!res.body.includes(ALPHA));
     assert.ok(!res.body.includes(TOKEN));
 
-    const index = await send(h.port, { path: '/index.html' });
-    assert.equal(index.status, 200);
+    assert.equal((await send(h.port, { path: '/index.html' })).status, 404);
     const post = await send(h.port, { method: 'POST', path: '/' });
     assert.equal(post.status, 405);
   } finally {
@@ -717,43 +727,47 @@ test('root serves the UI with the security headers and no session data', async (
   }
 });
 
-test('the React UI CSP allows only same-origin scripts, styles and fetch/SSE; the legacy UI at / keeps its inline CSP', async () => {
-  // Own fixture build: CI runs tests before `npm run build`, so web/app may not exist yet.
-  const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
-  tmpRoots.push(webDir);
-  mkdirSync(join(webDir, 'app'), { recursive: true });
-  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title>');
-  writeFileSync(join(webDir, 'app', 'index.html'), '<!doctype html><title>app</title>');
-  const h = await startHarness({ webDir });
+test('the UI at / has a strict CSP (same-origin script and style, no inline code), on every UI response', async () => {
+  const h = await startHarness();
   try {
-    const csp = String((await send(h.port, { path: '/app' })).headers['content-security-policy']);
-    assert.equal(
-      csp,
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        + "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
-    );
-    const legacy = String((await send(h.port, { path: '/' })).headers['content-security-policy']);
-    assert.match(legacy, /script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'/);
+    const expected = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+      + "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    assert.equal((await send(h.port, { path: '/' })).headers['content-security-policy'], expected);
+    for (const path of ['/assets/index-abc.js', '/assets/index-abc.css', '/icons/claude.png', '/api/health']) {
+      const csp = String((await send(h.port, { path })).headers['content-security-policy']);
+      assert.ok(!csp.includes('unsafe-inline'), path);
+    }
+    // The legacy page is gone from the repo, so nothing can serve an inline-CSP variant.
+    assert.equal(existsSync(new URL('../web/index.html', import.meta.url)), false);
   } finally {
     await h.stop();
   }
 });
 
-test('the React build is served at /app with hashed assets, and the legacy page at /', async () => {
-  const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
-  tmpRoots.push(webDir);
-  mkdirSync(join(webDir, 'app', 'assets'), { recursive: true });
-  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title><script>legacy()</script>');
-  writeFileSync(join(webDir, 'app', 'index.html'), '<!doctype html><title>app</title><script type="module" src="/assets/index-abc.js"></script>');
-  writeFileSync(join(webDir, 'app', 'assets', 'index-abc.js'), 'console.log(1)');
-  writeFileSync(join(webDir, 'app', 'assets', 'index-abc.css'), 'body{}');
+test('/app and /app/ redirect permanently to / and keep the query string (token)', async () => {
+  const h = await startHarness();
+  try {
+    const app = await send(h.port, { path: `/app?token=${TOKEN}&x=1` });
+    assert.equal(app.status, 301);
+    assert.equal(app.headers.location, `/?token=${TOKEN}&x=1`);
+    const slash = await send(h.port, { path: '/app/' });
+    assert.equal(slash.status, 301);
+    assert.equal(slash.headers.location, '/');
+    assert.equal((await send(h.port, { method: 'POST', path: '/app' })).status, 405);
+  } finally {
+    await h.stop();
+  }
+});
+
+test('the React build is served at / with hashed assets; the legacy paths are gone', async () => {
+  const webDir = fixtureWeb('<!doctype html><title>app</title><script type="module" src="/assets/index-abc.js"></script>');
   writeFileSync(join(webDir, 'app', 'assets', 'secret.html'), 'nope');
   const world = new FakeWorld([claudeVisible]);
   const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', webDir, watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
   await server.start();
   try {
     const port = server.boundPort;
-    const app = await send(port, { path: '/app' });
+    const app = await send(port, { path: '/' });
     assert.equal(app.status, 200);
     assert.match(app.body, /<title>app<\/title>/);
     assert.match(String(app.headers['content-security-policy']), /script-src 'self';/);
@@ -767,28 +781,23 @@ test('the React build is served at /app with hashed assets, and the legacy page 
     for (const bad of ['/assets/missing.js', '/assets/secret.html', '/assets/..%2Findex.html', '/assets/.env', '/assets/%2e%2e%2fsecret.js']) {
       assert.equal((await send(port, { path: bad })).status, 404, bad);
     }
-
-    const legacy = await send(port, { path: '/' });
-    assert.equal(legacy.status, 200);
-    assert.match(legacy.body, /<title>legacy<\/title>/);
     assert.equal((await send(port, { path: '/legacy' })).status, 404);
   } finally {
     await server.stop();
   }
 });
 
-test('without a React build, /app answers 503 with a hint and the legacy UI at / still works', async () => {
+test('without a React build, / answers 503 with a hint; the /app redirect still works', async () => {
   const webDir = mkdtempSync(join(tmpdir(), 'sessionmem-web-'));
   tmpRoots.push(webDir);
-  writeFileSync(join(webDir, 'index.html'), '<!doctype html><title>legacy</title>');
   const world = new FakeWorld([claudeVisible]);
   const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', webDir, watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
   await server.start();
   try {
-    const res = await send(server.boundPort, { path: '/app' });
+    const res = await send(server.boundPort, { path: '/' });
     assert.equal(res.status, 503);
     assert.match(res.body, /npm run build/);
-    assert.equal((await send(server.boundPort, { path: '/' })).status, 200);
+    assert.equal((await send(server.boundPort, { path: '/app' })).status, 301);
   } finally {
     await server.stop();
   }
@@ -1316,7 +1325,7 @@ test('usage is cached for 30 seconds and a change invalidates it', async () => {
     builds++;
     return original(input);
   };
-  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] }, webUIHtml: '' }, deps);
+  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, deps);
   await server.start();
   try {
     await send(server.boundPort, { path: '/api/usage?days=30', headers: auth });

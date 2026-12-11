@@ -38,7 +38,7 @@ Claims about SessionMem come from this repository. The code file is named in eac
 | Search | FTS5 keyword search, Turkish and English stemming, BM25 ranking for 3+ terms. No vectors | FTS5, plus optional Chroma semantic search, and a three-step search flow | SessionMem: `src/search-index.ts`. claude-mem: overview "Database" and "Search Architecture"; README "MCP Search Tools" |
 | MCP tools | `sessions_list`, `sessions_search`, `sessions_read` (read-only) | `search`, `timeline`, `get_observations`, plus `smart_search`, `smart_outline`, `smart_unfold`, `save_memory` and others | SessionMem: `src/mcp.ts`. claude-mem: README "MCP Search Tools" |
 | Injects context at session start | Opt-in only, Claude Code only, up to 8 sessions and 1,500 characters | Yes, by default on the second session in a project | SessionMem: `src/context.ts`. claude-mem: README "How It Works" |
-| Web UI | React UI at `/app`, legacy page at `/`, loopback only, Bearer token | React viewer and "My Work" page served by the worker, on a per-user port | SessionMem: `src/worker.ts`. claude-mem: README "What You Get"; troubleshooting, port rule |
+| Web UI | React UI at `/` (`/app` redirects there), loopback only, Bearer token | React viewer and "My Work" page served by the worker, on a per-user port | SessionMem: `src/worker.ts`. claude-mem: README "What You Get"; troubleshooting, port rule |
 | Resume and transfer between agents | Yes (`src/actions.ts`, `src/links.ts`) | Not described in the fetched files | SessionMem: code. claude-mem: none found |
 | Secret handling | Masks `<private>` blocks and secret-like tokens in every output (MCP, worker JSON, handoffs) | Removes `<private>` blocks before storage, search and Cloud Sync | SessionMem: `src/redact.ts`. claude-mem: README "What You Get" |
 | Telemetry | None. No outbound requests in the source (`src/`) | On by default, PostHog, opt-out with `npx claude-mem telemetry disable` or `DO_NOT_TRACK` | claude-mem: telemetry, intro and "What is collected" |
@@ -114,7 +114,7 @@ These numbers are character counts, not token counts, and they measure different
 
 **claude-mem.** The worker serves a React viewer and a "My Work" page on `http://localhost:<port>/`. Its default port is `37700 + (uid % 100)` (troubleshooting). Its UI covers requests, focus areas, review cards and rules (README, "What You Get").
 
-**SessionMem.** A React UI at `/app` with session list, search, session detail, Links, Usage (per-session tokens and cost), quota rings and Settings. The legacy page at `/` remains. The default port is 38701 on macOS and Linux for uid 501 (`src/platform.ts`).
+**SessionMem.** A React UI at `/` with session list, search, session detail, Links, Usage (per-session tokens and cost), quota rings and Settings. The default port is 38701 on macOS and Linux for uid 501 (`src/platform.ts`).
 
 The claude-mem UI is organized around memory and rules. The SessionMem UI is organized around sessions.
 
@@ -162,7 +162,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 - No automatic injection into new sessions, except the opt-in Claude Code SessionStart hook.
 - The MCP server is read-only. Agents cannot save notes through it.
 - Alpha release, not on npm, private repository, no license file yet.
-- The legacy `/` page allows inline scripts in its CSP; `/app` does not.
+- The UI's CSP allows same-origin scripts and styles only, so there is no inline code.
 
 ## Not verified
 

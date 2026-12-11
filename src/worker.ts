@@ -138,10 +138,8 @@ export interface WorkerConfig {
   version: string;
   /** Used to shorten paths to `~/...`. */
   homeDir: string;
-  /** Folder with `index.html` and `icons/`. Defaults to the package's `web/` folder. */
+  /** Folder with `app/` (the React build) and `icons/`. Defaults to the package's `web/` folder. */
   webDir?: string;
-  /** Overrides the UI HTML (tests). */
-  webUIHtml?: string;
   /** Paths whose changes push `sessions_changed` while a client is connected. */
   watch: { roots: readonly string[]; files?: readonly string[] };
   /** Quiet period before a change is broadcast. */
@@ -158,13 +156,9 @@ const USAGE_CACHE_MS = 30_000;
 const DEFAULT_HEARTBEAT_MS = 45_000;
 const MAX_SSE_BUFFER_BYTES = 1_048_576;
 
-/** React UI at `/app` (`web/app/`): only same-origin script and style files, so no inline code. */
-const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
+/** The React UI at `/` (`web/app/`): same-origin script and style files only, no inline code. */
+const UI_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
   + "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; "
-  + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-/** Single-file legacy UI at `/` (inline script and style). Delete with `web/index.html`. */
-const LEGACY_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-  + "img-src 'self' data:; connect-src 'self'; font-src 'none'; object-src 'none'; "
   + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 /** Extensions Vite emits into `web/app/assets/`; anything else is a 404. */
@@ -294,11 +288,11 @@ function safeDecode(value: string): string {
   }
 }
 
-/** `splitTarget`: `+` is a space, then percent-decoding; the last duplicate key wins. */
-function splitTarget(rawTarget: string): { path: string; query: Map<string, string> } {
+/** `splitTarget`: `+` is a space, then percent-decoding; the last duplicate key wins. `search` keeps the raw `?…`. */
+function splitTarget(rawTarget: string): { path: string; query: Map<string, string>; search: string } {
   const query = new Map<string, string>();
   const q = rawTarget.indexOf('?');
-  if (q < 0) return { path: rawTarget, query };
+  if (q < 0) return { path: rawTarget, query, search: '' };
   const decode = (value: string): string => safeDecode(value.replace(/\+/g, ' '));
   for (const pair of rawTarget.slice(q + 1).split('&')) {
     if (pair === '') continue;
@@ -309,13 +303,15 @@ function splitTarget(rawTarget: string): { path: string; query: Map<string, stri
       query.set(decode(pair), '');
     }
   }
-  return { path: rawTarget.slice(0, q), query };
+  return { path: rawTarget.slice(0, q), query, search: rawTarget.slice(q) };
 }
 
 interface ParsedRequest {
   method: string;
   path: string;
   query: Map<string, string>;
+  /** Raw query string including the `?`, or empty. */
+  search: string;
   headers: IncomingMessage['headers'];
   /** Number of Authorization headers as sent (Node keeps only one of duplicates). */
   authorizationCount: number;
@@ -589,11 +585,12 @@ export class WorkerServer {
       return this.send(res, errorResponse(413, 'Payload Too Large', 'Request body exceeds 64 KB limit'));
     }
 
-    const { path, query } = splitTarget(req.url ?? '/');
+    const { path, query, search } = splitTarget(req.url ?? '/');
     const request: ParsedRequest = {
       method: (req.method ?? 'GET').toUpperCase(),
       path,
       query,
+      search,
       headers: req.headers,
       authorizationCount,
       duplicateHostOrOrigin: hostCount > 1 || originCount > 1,
@@ -708,18 +705,22 @@ export class WorkerServer {
   private async route(request: ParsedRequest): Promise<WorkerResponse> {
     const { method, path } = request;
 
-    // shortcut: legacy UI at / until the React port reaches parity; then swap
-    if (path === '/' || path === '/index.html' || path === '/app') {
+    // The UI moved from /app to /. The query (?token=) survives; the hash never reaches the server.
+    if (path === '/app' || path === '/app/') {
       if (method !== 'GET') return METHOD_NOT_ALLOWED();
-      const app = path === '/app';
-      const html = app ? this.webFile('app/index.html') : this.legacyIndex();
+      return { status: 301, reason: 'Moved Permanently', contentType: 'text/plain; charset=utf-8', headers: { Location: `/${request.search}` }, body: Buffer.alloc(0) };
+    }
+
+    if (path === '/') {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      const html = this.webFile('app/index.html');
       if (!html) return errorResponse(503, 'Service Unavailable', 'UI not built: run npm run build');
       return {
         status: 200,
         reason: 'OK',
         contentType: 'text/html; charset=utf-8',
         headers: { 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' },
-        csp: app ? APP_CSP : LEGACY_CSP,
+        csp: UI_CSP,
         body: html,
       };
     }
@@ -806,12 +807,6 @@ export class WorkerServer {
     }
 
     return errorResponse(404, 'Not Found', 'API endpoint not found');
-  }
-
-  /** The legacy single-file `index.html` (tests may override it with `webUIHtml`). */
-  private legacyIndex(): Buffer | undefined {
-    if (this.config.webUIHtml !== undefined) return Buffer.from(this.config.webUIHtml, 'utf8');
-    return this.webFile('index.html');
   }
 
   /** Reads a file under `web/` once. Callers pass only fixed or validated relative paths. */

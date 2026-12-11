@@ -1,10 +1,9 @@
-# SessionMem UI (`/app`)
+# SessionMem UI (`/`)
 
-React 19 + Tailwind v4 + Vite. Built into `web/app/` and served by `src/worker.ts` at `/app`.
-The legacy single file `web/index.html` (at `/`) stays until every view has parity.
+React 19 + Tailwind v4 + Vite. Built into `web/app/` and served by `src/worker.ts` at `/` (`/app` redirects there).
 
 Commands (from the repo root): `npm run ui:dev` (Vite dev server), `npm run ui:build`, `npm run typecheck`.
-The full `npm run build` also compiles `src/`.
+The full `npm run build` also compiles `src/` and then runs `ui:build`.
 
 ## Rules
 

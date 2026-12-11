@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens ported from the legacy web/index.html :root block.
+ * Design tokens ported from the original single-file UI (since removed).
  * Colours use light-dark(): the pair is picked by `color-scheme`, which theme.ts sets via
  * data-theme on <html>. Use the class names (bg-surface, text-secondary, rounded-md ...), not raw values.
  * The default Tailwind palette, radii, sizes, shadows and easings are cleared on purpose.

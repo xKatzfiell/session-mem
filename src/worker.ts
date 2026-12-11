@@ -32,6 +32,7 @@ import { currentPlatform, shortPath } from './platform.ts';
 import { isObject, stringifySorted } from './session-helpers.ts';
 import { redact } from './redact.ts';
 import { indexRanks, searchKey, type SessionSearch } from './search-index.ts';
+import { validateSettingsPatch, type Settings } from './settings.ts';
 
 // MARK: - Dependencies (injected; implemented by the readers, titles, actions and quota modules)
 
@@ -79,10 +80,19 @@ export interface WorkerActions {
   delete(session: Session): { message: string; trashed: boolean } | Promise<{ message: string; trashed: boolean }>;
 }
 
+/** settings.json (src/settings.ts). `update` merges a validated patch and returns the saved settings. */
+export interface SettingsStore {
+  read(): Settings;
+  update(patch: Partial<Settings>): Settings;
+}
+
 export interface WorkerDeps {
   cache: SessionCache;
   titles: TitleStore;
   actions: WorkerActions;
+  settings: SettingsStore;
+  /** Agents found on this machine (storage, CLI or app). Lists the Settings agents that have no sessions yet. */
+  installedTools?: () => AITool[];
   quotas: {
     loadAll(sessions: Session[]): ProviderQuota[];
     filterToTokenSpenders(quotas: ProviderQuota[], providers: ProviderUsageRow[]): ProviderQuota[];
@@ -346,6 +356,12 @@ function modifiedIso(date: Date): string {
 
 function isAITool(value: string): value is AITool {
   return (AI_TOOLS as readonly string[]).includes(value);
+}
+
+/** Drops sessions of disabled agents and, when the setting is on, OpenBot's duplicates. Applied to every list. */
+function visibleSessions(sessions: Session[], prefs: Settings): Session[] {
+  const off = new Set<string>(prefs.disabledTools);
+  return sessions.filter((s) => !off.has(s.tool) && !(prefs.hideOpenBotDuplicates && s.isOpenBotManaged));
 }
 
 function toolName(tool: AITool): string {
@@ -722,6 +738,9 @@ export class WorkerServer {
         return method === 'GET' ? this.handleQuotas() : METHOD_NOT_ALLOWED();
       case '/api/usage':
         return method === 'GET' ? this.handleUsage(request) : METHOD_NOT_ALLOWED();
+      case '/api/settings':
+        if (method === 'GET') return this.handleGetSettings();
+        return method === 'PUT' ? this.handlePutSettings(request) : METHOD_NOT_ALLOWED();
       default:
         break;
     }
@@ -755,9 +774,16 @@ export class WorkerServer {
   }
 
   /** `loadSnapshot`: consumes the reload flag, so the flag applies to one read only. */
-  private loadSnapshot(): Promise<SessionSnapshot> {
+  private async loadSnapshot(): Promise<SessionSnapshot> {
     const force = this.consumeNeedsReload();
-    return this.deps.cache.snapshot(force);
+    const snapshot = await this.deps.cache.snapshot(force);
+    return { ...snapshot, sessions: visibleSessions(snapshot.sessions, this.deps.settings.read()) };
+  }
+
+  /** Quotas of the enabled agents only (installed-tool detection knows about disabled ones too). */
+  private loadQuotas(sessions: Session[]): ProviderQuota[] {
+    const off = new Set<string>(this.deps.settings.read().disabledTools);
+    return this.deps.quotas.loadAll(sessions).filter((q) => !off.has(q.tool));
   }
 
   private consumeNeedsReload(): boolean {
@@ -1107,6 +1133,7 @@ export class WorkerServer {
     const force = this.consumeNeedsReload();
     const { sessions: allSessions, titles } = await this.deps.cache.allSessionsSnapshot(force);
     const byId = firstById(allSessions);
+    const visibleIds = new Set(visibleSessions(allSessions, this.deps.settings.read()).map((s) => s.id));
 
     const items: Array<Record<string, unknown> & { tool: string; title: string; modifiedIso: string }> = [];
     const counts = new Map<AITool, number>();
@@ -1114,6 +1141,7 @@ export class WorkerServer {
     for (const id of [...titles.hidden].sort()) {
       const s = byId.get(id);
       if (s) {
+        if (!visibleIds.has(s.id)) continue;
         counts.set(s.tool, (counts.get(s.tool) ?? 0) + 1);
         items.push({
           id: s.id,
@@ -1206,9 +1234,42 @@ export class WorkerServer {
     return jsonResponse(200, 'OK', { ok: true, restored, message });
   }
 
+  /** Settings plus the agents to list: installed, has sessions, or already disabled (so it can be turned back on). */
+  private async handleGetSettings(): Promise<WorkerResponse> {
+    const prefs = this.deps.settings.read();
+    const { sessions, titles } = await this.deps.cache.allSessionsSnapshot(this.consumeNeedsReload());
+    const counts = new Map<AITool, number>();
+    for (const s of visibleSessions(sessions, { ...prefs, disabledTools: [] })) {
+      if (titles.hidden.has(s.id)) continue;
+      counts.set(s.tool, (counts.get(s.tool) ?? 0) + 1);
+    }
+    const installed = new Set<AITool>(this.deps.installedTools?.() ?? []);
+    const off = new Set<string>(prefs.disabledTools);
+    const agents = AI_TOOLS.filter((tool) => installed.has(tool) || (counts.get(tool) ?? 0) > 0 || off.has(tool))
+      .map((tool) => ({ id: tool, name: toolName(tool), count: counts.get(tool) ?? 0 }));
+    return jsonResponse(200, 'OK', { settings: prefs, agents });
+  }
+
+  private async handlePutSettings(request: ParsedRequest): Promise<WorkerResponse> {
+    const parsed = parseJSON(request.body);
+    if (!parsed.ok) return errorResponse(400, 'Bad Request', 'Invalid JSON body');
+    const checked = validateSettingsPatch(parsed.value);
+    if (!checked.ok) return errorResponse(400, 'Bad Request', checked.error);
+
+    let saved: Settings;
+    try {
+      saved = this.deps.settings.update(checked.patch);
+    } catch (error) {
+      return errorResponse(500, 'Internal Server Error', `Failed to save settings: ${errorMessage(error)}`);
+    }
+    // Session lists, quotas and usage depend on the agent and duplicate settings: reload and tell open browsers.
+    this.notifySessionsChanged();
+    return jsonResponse(200, 'OK', { ok: true, settings: saved });
+  }
+
   private async handleQuotas(): Promise<WorkerResponse> {
     const { sessions } = await this.loadSnapshot();
-    const quotas = this.deps.quotas.loadAll(sessions);
+    const quotas = this.loadQuotas(sessions);
     const usage = await this.cachedUsageSnapshot(30, '', undefined);
     return jsonResponse(200, 'OK', { quotas: this.deps.quotas.filterToTokenSpenders(quotas, usage.providers) });
   }
@@ -1238,7 +1299,7 @@ export class WorkerServer {
     }
 
     const { sessions } = await this.loadSnapshot();
-    const quotas = this.deps.quotas.loadAll(sessions);
+    const quotas = this.loadQuotas(sessions);
     const snapshot = this.deps.usage.build({ sessions, quotas, days, toolFilter, now });
     this.usageKey = key;
     this.usageAt = now.getTime();
@@ -1247,7 +1308,10 @@ export class WorkerServer {
   }
 
   private transferTargetDTOs(session: Session): Array<{ id: AITool; name: string }> {
-    return this.deps.transferTargets(session.tool).map((tool) => ({ id: tool, name: toolName(tool) }));
+    const off = new Set<string>(this.deps.settings.read().disabledTools);
+    return this.deps.transferTargets(session.tool)
+      .filter((tool) => !off.has(tool))
+      .map((tool) => ({ id: tool, name: toolName(tool) }));
   }
 }
 

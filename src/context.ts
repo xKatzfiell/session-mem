@@ -7,6 +7,7 @@ import { AI_TOOL_INFO, DISTANT_PAST, type Session } from './models.ts';
 import { currentContext, paths, sessionLocations, type PlatformContext } from './platform.ts';
 import { loadAll } from './sessions.ts';
 import { readTitleFile, type TitleCacheFile } from './titles.ts';
+import { DEFAULT_SETTINGS, readSettings, type Settings } from './settings.ts';
 
 export const CONTEXT_MAX_SESSIONS = 8;
 /** Hard cap on the whole additionalContext block. */
@@ -18,6 +19,8 @@ export interface ContextDeps {
   /** Sessions that may sit under `cwd`. The real wiring reads only the Claude folders under it. */
   loadSessions(cwd: string): Session[];
   titleFile(): TitleCacheFile;
+  /** settings.json as the hook sees it. Omitted means the defaults. */
+  settings?(): Settings;
   now?: Date;
 }
 
@@ -38,6 +41,7 @@ export function defaultContextDeps(ctx: PlatformContext = currentContext()): Con
       return loadAll(locations, { claudeFolder: (folder) => folder.startsWith(prefix) });
     },
     titleFile: () => readTitleFile(titlesPath),
+    settings: () => readSettings(paths(ctx).settingsPath),
   };
 }
 
@@ -94,8 +98,11 @@ export function sessionStartContext(stdin: string, injected?: ContextDeps): stri
     const sessionId = typeof input.session_id === 'string' ? input.session_id : undefined;
 
     const titles = deps.titleFile();
+    const prefs = deps.settings?.() ?? DEFAULT_SETTINGS;
+    const off = new Set<string>(prefs.disabledTools);
     const picked = deps.loadSessions(cwd)
-      .filter((s) => !s.isOpenBotManaged && !titles.hidden.has(s.id) && isUnder(s.cwd, cwd))
+      .filter((s) => !off.has(s.tool) && !(prefs.hideOpenBotDuplicates && s.isOpenBotManaged))
+      .filter((s) => !titles.hidden.has(s.id) && isUnder(s.cwd, cwd))
       .filter((s) => !(s.tool === 'claude' && s.sessionId === sessionId))
       .sort((a, b) => b.modified.getTime() - a.modified.getTime())
       .slice(0, CONTEXT_MAX_SESSIONS);

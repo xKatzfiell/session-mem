@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { DISTANT_PAST, type AITool, type Session } from '../src/models.ts';
 import { makeMessage, makeSession } from '../src/session-helpers.ts';
 import { emptyTitleFile, type TitleCacheFile } from '../src/titles.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../src/settings.ts';
 import { CONTEXT_MAX_CHARS, CONTEXT_MAX_SESSIONS, claudeFolderPrefix, relativeAge, sessionStartContext, type ContextDeps } from '../src/context.ts';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
@@ -134,6 +135,20 @@ test('hidden, current, OpenBot-run and empty results are excluded; no match prin
   assert.deepEqual(sessionLines(out).map((l) => l.match(/\[id (.*)\]$/)?.[1]), ['claude:standard:visible']);
 
   assert.equal(sessionStartContext(payload({ cwd: '/nowhere' }), deps([visible])), '');
+});
+
+test('settings: disabled agents are left out, and OpenBot duplicates only when hideOpenBotDuplicates is on', () => {
+  const codex = session({ id: 'cx', cwd: '/work/app', minutesAgo: 2, tool: 'codex' });
+  const openbot = { ...session({ id: 'ob', cwd: '/work/app', minutesAgo: 3 }), isOpenBotManaged: true };
+  const visible = session({ id: 'v', cwd: '/work/app', minutesAgo: 4 });
+  const ids = (settings: Settings): Array<string | undefined> => {
+    const d: ContextDeps = { ...deps([codex, openbot, visible]), settings: () => settings };
+    return sessionLines(sessionStartContext(payload(), d)).map((l) => l.match(/\[id (.*)\]$/)?.[1]);
+  };
+  assert.deepEqual(ids({ ...DEFAULT_SETTINGS, disabledTools: ['codex'] }), ['claude:standard:v']);
+  assert.deepEqual(ids({ ...DEFAULT_SETTINGS, hideOpenBotDuplicates: false }), [
+    'codex:standard:cx', 'claude:standard:ob', 'claude:standard:v',
+  ]);
 });
 
 test('the current session is only excluded for Claude (session IDs repeat across agents)', () => {

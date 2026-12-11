@@ -30,8 +30,10 @@ import {
   type TitleStore,
   type WorkerActions,
   type WorkerDeps,
+  type SettingsStore,
   type WorkerTitles,
 } from '../src/worker.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../src/settings.ts';
 
 const TOKEN = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const CLAUDE_ID = 'claude:standard:claude-visible-1';
@@ -213,11 +215,25 @@ function fakeUsage(days: number, toolFilter: AITool | undefined): UsageAnalytics
   };
 }
 
-function makeDeps(world: FakeWorld, actions: FakeActions): WorkerDeps {
+/** In-memory settings.json stand-in; the file itself is covered in settings.test.ts. */
+class FakeSettings implements SettingsStore {
+  value: Settings = { ...DEFAULT_SETTINGS, disabledTools: [] };
+  read(): Settings {
+    return this.value;
+  }
+  update(patch: Partial<Settings>): Settings {
+    this.value = { ...this.value, ...patch };
+    return this.value;
+  }
+}
+
+function makeDeps(world: FakeWorld, actions: FakeActions, settings: FakeSettings): WorkerDeps {
   return {
     cache: world,
     titles: world,
     actions,
+    settings,
+    installedTools: () => ['claude', 'codex', 'openbot'],
     quotas: {
       loadAll: () => [fakeQuota('claude'), fakeQuota('codex')],
       filterToTokenSpenders: (quotas) => quotas,
@@ -244,16 +260,20 @@ interface Harness {
   server: WorkerServer;
   world: FakeWorld;
   actions: FakeActions;
+  settings: FakeSettings;
   port: number;
   root: string;
   stop(): Promise<void>;
 }
 
-async function startHarness(options: { roots?: string[]; debounceMs?: number } = {}): Promise<Harness> {
+async function startHarness(
+  options: { roots?: string[]; debounceMs?: number; sessions?: Session[] } = {},
+): Promise<Harness> {
   const root = mkdtempSync(join(tmpdir(), 'sessionmem-worker-'));
   tmpRoots.push(root);
-  const world = new FakeWorld([claudeVisible, codexVisible, claudeHidden]);
+  const world = new FakeWorld(options.sessions ?? [claudeVisible, codexVisible, claudeHidden]);
   const actions = new FakeActions();
+  const settings = new FakeSettings();
   const server = new WorkerServer(
     {
       port: 0,
@@ -265,13 +285,14 @@ async function startHarness(options: { roots?: string[]; debounceMs?: number } =
       watchDebounceMs: options.debounceMs ?? 20,
       heartbeatMs: 60_000,
     },
-    makeDeps(world, actions),
+    makeDeps(world, actions, settings),
   );
   await server.start();
   return {
     server,
     world,
     actions,
+    settings,
     port: server.boundPort,
     root,
     stop: () => server.stop(),
@@ -686,7 +707,7 @@ test('UI CSP allows only what the single-file UI uses: same-origin fetch/SSE, in
 
 test('the bundled web/index.html is served by default and contains no session data', async () => {
   const world = new FakeWorld([claudeVisible]);
-  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, makeDeps(world, new FakeActions()));
+  const server = new WorkerServer({ port: 0, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, makeDeps(world, new FakeActions(), new FakeSettings()));
   await server.start();
   try {
     const res = await send(server.boundPort, { path: '/' });
@@ -1068,7 +1089,7 @@ test('quotas and usage: auth, validation, shapes and tool filter', async () => {
 test('usage is cached for 30 seconds and a change invalidates it', async () => {
   const h = await startHarness();
   let builds = 0;
-  const deps = makeDeps(h.world, h.actions);
+  const deps = makeDeps(h.world, h.actions, h.settings);
   const original = deps.usage.build;
   deps.usage.build = (input) => {
     builds++;
@@ -1159,7 +1180,7 @@ test('start() binds only to 127.0.0.1 and fails on a taken port', async () => {
   const h = await startHarness();
   try {
     assert.ok(h.port > 0);
-    const second = new WorkerServer({ port: h.port, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, makeDeps(h.world, h.actions));
+    const second = new WorkerServer({ port: h.port, token: TOKEN, version: 'x', homeDir: '/h', watch: { roots: [] } }, makeDeps(h.world, h.actions, h.settings));
     await assert.rejects(second.start());
   } finally {
     await h.stop();
@@ -1203,3 +1224,92 @@ async function waitFor(predicate: () => boolean, timeoutMs = 3_000): Promise<voi
     await new Promise((r) => setTimeout(r, 15));
   }
 }
+
+test('settings: auth, strict validation, 413 on big bodies, and a saved PUT is read back', async () => {
+  const h = await startHarness();
+  try {
+    assert.equal((await send(h.port, { path: '/api/settings' })).status, 401);
+    assert.equal((await send(h.port, { method: 'PUT', path: '/api/settings', body: '{}' })).status, 401);
+
+    const get = await send(h.port, { path: '/api/settings', headers: auth });
+    assert.equal(get.status, 200);
+    assert.deepEqual(get.json().settings, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system' });
+    // Installed agents plus any with sessions; the fake installs claude, codex and openbot.
+    assert.deepEqual(
+      (get.json().agents as Array<{ id: string; count: number }>).map((a) => [a.id, a.count]),
+      [['claude', 1], ['codex', 1], ['openbot', 0]],
+    );
+
+    const put = (body: string): Promise<RawResponse> => send(h.port, {
+      method: 'PUT', path: '/api/settings', headers: { ...auth, 'Content-Type': 'application/json' }, body,
+    });
+    for (const bad of ['[]', 'nope', '{"theme":"blue"}', '{"hideOpenBotDuplicates":"no"}', '{"disabledTools":["gpt"]}', '{"disabledTools":"codex"}', '{"unknown":1}']) {
+      const res = await put(bad);
+      assert.equal(res.status, 400, bad);
+      assert.match(String(res.json().error), /.+/);
+    }
+    assert.deepEqual(h.settings.value, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system' });
+
+    const saved = await put('{"disabledTools":["codex"],"theme":"dark"}');
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json().settings, { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark' });
+    assert.deepEqual(h.settings.value.disabledTools, ['codex']);
+
+    assert.equal((await send(h.port, { method: 'POST', path: '/api/settings', headers: auth, body: '{}' })).status, 405);
+    const big = await put(`{"theme":"${'x'.repeat(70_000)}"}`);
+    assert.equal(big.status, 413);
+  } finally {
+    await h.stop();
+  }
+});
+
+test('a disabled agent disappears from the list, search, quotas and session detail', async () => {
+  const h = await startHarness();
+  try {
+    await send(h.port, {
+      method: 'PUT', path: '/api/settings', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{"disabledTools":["codex"]}',
+    });
+    const list = (await send(h.port, { path: '/api/sessions', headers: auth })).json();
+    assert.deepEqual((list.sessions as Array<{ tool: string }>).map((s) => s.tool), ['claude']);
+    assert.deepEqual(list.tools, [{ id: 'claude', name: 'Claude', count: 1 }]);
+
+    const search = (await send(h.port, { path: '/api/search?q=BRAVO_CODEX_MIGRATION_4421', headers: auth })).json();
+    assert.equal(search.total, 0);
+    assert.equal((await send(h.port, { path: `/api/sessions/${enc(CODEX_ID)}`, headers: auth })).status, 404);
+
+    const quotas = (await send(h.port, { path: '/api/quotas', headers: auth })).json();
+    assert.deepEqual((quotas.quotas as Array<{ tool: string }>).map((q) => q.tool), ['claude']);
+
+    // The Settings list still shows the disabled agent with its real count, so it can be switched back on.
+    const agents = (await send(h.port, { path: '/api/settings', headers: auth })).json().agents as Array<{ id: string; count: number }>;
+    assert.deepEqual(agents.find((a) => a.id === 'codex'), { id: 'codex', name: 'Codex', count: 1 });
+  } finally {
+    await h.stop();
+  }
+});
+
+test('OpenBot-run duplicates are hidden by default and listed once hideOpenBotDuplicates is off', async () => {
+  const duplicate = session({
+    tool: 'claude',
+    origin: 'standard',
+    sessionId: 'claude-openbot-run',
+    messages: [{ id: 0, role: 'user', text: 'Run by OpenBot', isInjected: false }],
+    isOpenBotManaged: true,
+  });
+  const h = await startHarness({ sessions: [claudeVisible, duplicate] });
+  try {
+    const sessionIds = async (): Promise<string[]> => {
+      const res = await send(h.port, { path: '/api/sessions', headers: auth });
+      return (res.json().sessions as Array<{ sessionId: string }>).map((s) => s.sessionId).sort();
+    };
+    assert.deepEqual(await sessionIds(), ['claude-visible-1']);
+
+    const off = await send(h.port, {
+      method: 'PUT', path: '/api/settings', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{"hideOpenBotDuplicates":false}',
+    });
+    assert.equal(off.status, 200);
+    assert.deepEqual(await sessionIds(), ['claude-openbot-run', 'claude-visible-1']);
+  } finally {
+    await h.stop();
+  }
+});

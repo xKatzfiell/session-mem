@@ -175,7 +175,6 @@ function displayTitle(titles: McpTitles, s: Session): string {
 // MARK: - Session cache (MCPSessionCache)
 
 class SessionCache {
-  private cached: Session[] = [];
   /** Unfiltered `loadSessions()` result of the last load; the search index is synced from it. */
   private loaded: Session[] = [];
   private loadedAt: number | undefined;
@@ -188,19 +187,16 @@ class SessionCache {
     this.ttlMs = ttlMs;
   }
 
-  /** Enabled sessions (hidden ones included), cached for `ttlMs`. */
+  /** Enabled sessions (hidden ones included). Loads are cached for `ttlMs`; preferences apply on every call. */
   private async enabled(force: boolean): Promise<Session[]> {
-    if (!force && this.loadedAt !== undefined && Date.now() - this.loadedAt < this.ttlMs) {
-      return this.cached;
-    }
     const prefs = await this.deps.preferences();
-    const all = await this.deps.loadSessions();
-    this.loaded = all;
-    this.cached = all.filter(
+    if (force || this.loadedAt === undefined || Date.now() - this.loadedAt >= this.ttlMs) {
+      this.loaded = await this.deps.loadSessions();
+      this.loadedAt = Date.now();
+    }
+    return this.loaded.filter(
       (s) => !prefs.disabledTools.has(s.tool) && !(prefs.hideOpenBotDuplicates && s.isOpenBotManaged),
     );
-    this.loadedAt = Date.now();
-    return this.cached;
   }
 
   /** Visible sessions (hidden removed) plus the live titles. Hidden state is always read fresh. */

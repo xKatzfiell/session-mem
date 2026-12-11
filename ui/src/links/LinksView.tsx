@@ -44,9 +44,10 @@ export function LinksView() {
       <ul className="flex flex-col gap-2">
         {data.links.map((link) => (
           <li key={`${link.kind}:${link.from}:${link.to}:${link.at ?? ''}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-hairline bg-surface px-4 py-3 text-13">
-            <SessionEnd id={link.from} byId={byId} />
+            {/* MCP reads are stored read → reader; show reader → read, as the graph does. */}
+            <SessionEnd id={link.kind === 'transfer' ? link.from : link.to} byId={byId} />
             <span aria-hidden="true" className="text-tertiary">→</span>
-            <SessionEnd id={link.to} byId={byId} />
+            <SessionEnd id={link.kind === 'transfer' ? link.to : link.from} byId={byId} />
             <span className="rounded-pill bg-active px-2 text-12 leading-5 text-secondary">
               {link.kind === 'transfer' ? 'Transfer' : 'MCP read'}
             </span>

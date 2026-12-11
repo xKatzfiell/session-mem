@@ -1,4 +1,4 @@
-// SQLite FTS5 index for sessions_search and /api/search. SessionMem's own DB (search-v1.sqlite in the
+// SQLite FTS5 index for sessions_search and /api/search. SessionMem's own DB (search-v2.sqlite in the
 // support dir), opened read-write. It only ever stores text that went through `redact()`: secrets and
 // <private> blocks never reach the file. Any failure leaves the caller on the in-memory scan.
 
@@ -9,7 +9,7 @@ import type { Session } from './models.ts';
 import { currentContext, supportDir, type PlatformContext } from './platform.ts';
 import { redact } from './redact.ts';
 
-export const SEARCH_INDEX_FILENAME = 'search-v1.sqlite';
+export const SEARCH_INDEX_FILENAME = 'search-v2.sqlite';
 
 /** Same busy timeout as the telemetry index. */
 const BUSY_TIMEOUT_MS = 1500;
@@ -25,8 +25,9 @@ const SIDECAR_SUFFIXES = ['', '-wal', '-shm'];
  */
 export type SearchRanks = Map<string, number>;
 
+/** JSON, not a NUL separator: node:sqlite on Node 22 truncates TEXT at a NUL, and JSON escapes control chars. */
 export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
-  return `${session.id}\u0000${session.path}`;
+  return JSON.stringify([session.id, session.path]);
 }
 
 /** What the search handlers need. `undefined` means "scan in memory instead". */

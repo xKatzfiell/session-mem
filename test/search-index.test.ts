@@ -25,7 +25,7 @@ function fileSession(dir: string, name: string, messages: Message[], cwd = '/wor
 /** Runs `fn` with a fresh temp dir and an index inside it. */
 function withIndex(fn: (index: SearchIndex, dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'search-index-'));
-  const index = new SearchIndex(join(dir, 'search-v1.sqlite'));
+  const index = new SearchIndex(join(dir, 'search-v2.sqlite'));
   try {
     fn(index, dir);
   } finally {
@@ -40,6 +40,8 @@ test('indexes visible text and the title, and skips injected text', () => {
   withIndex((index, dir) => {
     const a = fileSession(dir, 'a', [msg(0, 'user', 'deploy the kubernetes cluster'), msg(1, 'user', 'SYSTEMONLY_TOKEN', true)]);
     index.sync([a], titleOf);
+    // Node 22 truncates SQLite TEXT at a NUL, so the stored key must never contain one.
+    assert.equal(searchKey(a).includes('\0'), false);
     assert.deepEqual([...(index.query(['kubernetes']) ?? new Map()).keys()], [searchKey(a)]);
     assert.equal(index.query(['systemonly_token'])?.size, 0);
   });
@@ -137,7 +139,7 @@ test('a secret or <private> block is never written to the index file', () => {
     ]);
     index.sync([a], titleOf);
     index.close();
-    const dbPath = join(dir, 'search-v1.sqlite');
+    const dbPath = join(dir, 'search-v2.sqlite');
     for (const suffix of ['', '-wal', '-shm']) {
       try {
         const bytes = readFileSync(dbPath + suffix);
@@ -148,7 +150,7 @@ test('a secret or <private> block is never written to the index file', () => {
       }
     }
     // Reopen to check the visible marker is still searchable while the secret is not.
-    const reopened = new SearchIndex(join(dir, 'search-v1.sqlite'));
+    const reopened = new SearchIndex(join(dir, 'search-v2.sqlite'));
     try {
       reopened.sync([a], titleOf);
       assert.equal(reopened.query(['visible'])?.size, 1);
@@ -164,10 +166,10 @@ test('the index file and its sidecars are owner-only (0600)', { skip: process.pl
   withIndex((index, dir) => {
     index.sync([fileSession(dir, 'a', [msg(0, 'user', 'modecheck')])], titleOf);
     const mode = (path: string): number => statSync(path).mode & 0o777;
-    assert.equal(mode(join(dir, 'search-v1.sqlite')), 0o600);
+    assert.equal(mode(join(dir, 'search-v2.sqlite')), 0o600);
     for (const suffix of ['-wal', '-shm']) {
       try {
-        assert.equal(mode(join(dir, `search-v1.sqlite${suffix}`)), 0o600);
+        assert.equal(mode(join(dir, `search-v2.sqlite${suffix}`)), 0o600);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
@@ -178,7 +180,7 @@ test('the index file and its sidecars are owner-only (0600)', { skip: process.pl
 test('a corrupt index file is dropped and rebuilt', () => {
   const dir = mkdtempSync(join(tmpdir(), 'search-index-corrupt-'));
   try {
-    const path = join(dir, 'search-v1.sqlite');
+    const path = join(dir, 'search-v2.sqlite');
     writeFileSync(path, 'this is not a sqlite database at all '.repeat(200));
     const index = new SearchIndex(path);
     try {
@@ -225,7 +227,7 @@ test('MCP sessions_search gives the same result with a throwing index as without
       }));
       return (JSON.parse(raw ?? '{}') as { result: { content: Array<{ text: string }> } }).result.content[0].text;
     };
-    const indexed = new SearchIndex(join(dir, 'search-v1.sqlite'));
+    const indexed = new SearchIndex(join(dir, 'search-v2.sqlite'));
     const throwing = { sync: (): void => { throw new Error('boom'); }, query: (): SearchRanks | undefined => { throw new Error('boom'); } };
     try {
       for (const query of ['immutable fallback', 'nothing', 'missingword']) {
@@ -241,7 +243,7 @@ test('MCP sessions_search gives the same result with a throwing index as without
   }
 });
 
-test('searchIndexPath lives in the support dir as search-v1.sqlite', () => {
+test('searchIndexPath lives in the support dir as search-v2.sqlite', () => {
   const path = searchIndexPath({ platform: 'linux', homeDir: '/home/dev', env: {} });
-  assert.ok(path.endsWith('/sessionmem/search-v1.sqlite'), path);
+  assert.ok(path.endsWith('/sessionmem/search-v2.sqlite'), path);
 });

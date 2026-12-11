@@ -186,3 +186,13 @@ node dist/cli.js version
 - Tests use temporary fixtures through injectable paths. They never read the live `~/.claude` or similar folders.
 - CI (`.github/workflows/ci.yml`) runs typecheck, tests, build and a CLI smoke test on macOS 15, Ubuntu 24.04 and Windows, with Node 22 and 24.
 - Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which attaches the `npm pack` tarball to a GitHub Release.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=xkatzfiell%2Fsession-mem&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
+ </picture>
+</a>

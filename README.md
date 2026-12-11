@@ -1,5 +1,5 @@
 <p align="center">
-  <strong>SessionMem</strong>
+  <img src="web/icons/sessionmem.png" alt="SessionMem" width="96" height="96">
 </p>
 
 <h1 align="center">Your past AI coding sessions, searchable from every agent.</h1>
@@ -9,6 +9,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@katzfiell/session-mem"><img alt="npm" src="https://img.shields.io/npm/v/@katzfiell/session-mem.svg"></a>
+  <a href="https://github.com/xKatzfiell/session-mem/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/xKatzfiell/session-mem/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/node-%3E%3D22.13-brightgreen.svg">
   <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-0-blue.svg">
   <img alt="Platforms: macOS, Linux, Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg">

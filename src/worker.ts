@@ -148,11 +148,23 @@ const USAGE_CACHE_MS = 30_000;
 const DEFAULT_HEARTBEAT_MS = 45_000;
 const MAX_SSE_BUFFER_BYTES = 1_048_576;
 
-/** `SessionMemWebUI` CSP. The UI is a single file with inline script and style. */
-const UI_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+/** React UI (`web/app/`): only same-origin script and style files, so no inline code. */
+const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
+  + "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; "
+  + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+/** Single-file legacy UI at `/legacy` (inline script and style). Delete with `web/index.html`. */
+const LEGACY_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
   + "img-src 'self' data:; connect-src 'self'; font-src 'none'; object-src 'none'; "
   + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+/** Extensions Vite emits into `web/app/assets/`; anything else is a 404. */
+const ASSET_TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
 /** Icon names the UI requests that differ from the bundled file name. */
 
 // MARK: - Security primitives (WorkerSecurity)
@@ -223,6 +235,8 @@ interface WorkerResponse {
   contentType: string;
   headers: Record<string, string>;
   body: Buffer;
+  /** Only HTML pages set a CSP; everything else gets the API one. */
+  csp?: string;
 }
 
 /** `encodeJSONResponse`: sorted keys, slashes not escaped (JSON.stringify does not escape them). */
@@ -445,7 +459,7 @@ export class WorkerServer {
   private readonly deps: WorkerDeps;
   private readonly webDir: string;
   private readonly iconCache = new Map<string, Buffer | null>();
-  private html: string | undefined;
+  private readonly webFileCache = new Map<string, Buffer | null>();
 
   private server: Server | undefined;
   private port = 0;
@@ -609,7 +623,7 @@ export class WorkerServer {
       Connection: 'close',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': response.contentType.startsWith('text/html') ? UI_CSP : API_CSP,
+      'Content-Security-Policy': response.csp ?? API_CSP,
       ...response.headers,
     });
     res.end(response.body);
@@ -684,14 +698,36 @@ export class WorkerServer {
   private async route(request: ParsedRequest): Promise<WorkerResponse> {
     const { method, path } = request;
 
-    if (path === '/' || path === '/index.html') {
+    if (path === '/' || path === '/index.html' || path === '/legacy') {
       if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      const legacy = path === '/legacy';
+      const html = legacy ? this.webFile('index.html') : this.appIndex();
+      if (!html) return errorResponse(503, 'Service Unavailable', 'UI not built: run npm run build');
       return {
         status: 200,
         reason: 'OK',
         contentType: 'text/html; charset=utf-8',
         headers: { 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' },
-        body: Buffer.from(this.uiHtml(), 'utf8'),
+        csp: legacy ? LEGACY_CSP : APP_CSP,
+        body: html,
+      };
+    }
+
+    if (path.startsWith('/assets/')) {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      // Hashed names from Vite; no leading dot, so `..` and dotfiles never match.
+      const name = path.slice('/assets/'.length);
+      const type = ASSET_TYPES[name.slice(name.lastIndexOf('.'))];
+      const body = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && type
+        ? this.webFile(`app/assets/${name}`)
+        : undefined;
+      if (!body) return errorResponse(404, 'Not Found', 'Asset not found');
+      return {
+        status: 200,
+        reason: 'OK',
+        contentType: type,
+        headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+        body,
       };
     }
 
@@ -761,10 +797,22 @@ export class WorkerServer {
     return errorResponse(404, 'Not Found', 'API endpoint not found');
   }
 
-  private uiHtml(): string {
-    if (this.config.webUIHtml !== undefined) return this.config.webUIHtml;
-    this.html ??= readFileSync(join(this.webDir, 'index.html'), 'utf8');
-    return this.html;
+  /** The React app's `index.html` (tests may override it with `webUIHtml`). */
+  private appIndex(): Buffer | undefined {
+    if (this.config.webUIHtml !== undefined) return Buffer.from(this.config.webUIHtml, 'utf8');
+    return this.webFile('app/index.html');
+  }
+
+  /** Reads a file under `web/` once. Callers pass only fixed or validated relative paths. */
+  private webFile(relative: string): Buffer | undefined {
+    if (!this.webFileCache.has(relative)) {
+      try {
+        this.webFileCache.set(relative, readFileSync(join(this.webDir, relative)));
+      } catch {
+        this.webFileCache.set(relative, null);
+      }
+    }
+    return this.webFileCache.get(relative) ?? undefined;
   }
 
   /** Only `[A-Za-z0-9_-]` names are looked up, so a request cannot reach another file. */

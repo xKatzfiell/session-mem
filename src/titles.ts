@@ -155,6 +155,25 @@ export function setHidden(hidden: boolean, sessionIds: readonly string[], path: 
   return changed;
 }
 
+/** `TitleCacheStore.setPinned`. Pins only; hidden sessions are never pinned. Returns how many IDs changed. */
+export function setPinned(pinned: boolean, sessionIds: readonly string[], path: string): number {
+  if (sessionIds.length === 0) return 0;
+  const file = readTitleFile(path);
+  let changed = 0;
+  for (const id of sessionIds) {
+    if (pinned) {
+      if (!file.pinned.has(id)) {
+        file.pinned.add(id);
+        changed += 1;
+      }
+    } else if (file.pinned.delete(id)) {
+      changed += 1;
+    }
+  }
+  if (changed > 0) writeTitleFile(path, file);
+  return changed;
+}
+
 /** `TitleCacheStore.unhideAll`. Returns the number of hidden IDs cleared. */
 export function unhideAll(path: string): number {
   const file = readTitleFile(path);

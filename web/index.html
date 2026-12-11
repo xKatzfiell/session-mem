@@ -704,6 +704,29 @@ button:disabled {
   padding-top: 2px;
 }
 
+button.group-header {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  border-radius: 6px;
+}
+
+button.group-header:hover {
+  color: var(--text-secondary);
+}
+
+.group-chevron {
+  flex-shrink: 0;
+  transition: transform 120ms var(--ease-openbot);
+}
+
+.group-header[aria-expanded="false"] .group-chevron {
+  transform: rotate(-90deg);
+}
+
 .group-header-left {
   display: inline-flex;
   align-items: center;
@@ -737,6 +760,57 @@ button:disabled {
 .session-item.selected {
   background: var(--bg-active);
   border-color: var(--border-strong);
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.session-row > .session-item {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.pin-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-openbot), background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
+}
+
+.session-row:hover .pin-btn,
+.session-row:focus-within .pin-btn,
+.pin-btn.on {
+  opacity: 1;
+}
+
+.pin-btn.on {
+  color: var(--accent-lilac);
+}
+
+.pin-btn:hover {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .pin-btn {
+    opacity: 1;
+  }
 }
 
 .session-row-top {
@@ -851,6 +925,24 @@ button:disabled {
 /* Mobile sidebar toggle */
 .mobile-menu-btn {
   display: none;
+}
+
+/* Desktop sidebar collapse: the restore button only appears when the sidebar is hidden */
+.sidebar-toggle-btn,
+.sidebar-restore-btn {
+  display: none;
+}
+
+@media (min-width: 861px) {
+  .sidebar-toggle-btn {
+    display: inline-flex;
+  }
+  .app-shell.sidebar-collapsed .sidebar {
+    display: none;
+  }
+  .app-shell.sidebar-collapsed .sidebar-restore-btn {
+    display: inline-flex;
+  }
 }
 
 /* Auth Banner */
@@ -2532,6 +2624,9 @@ button:disabled {
           </div>
         </div>
         <div class="sidebar-actions">
+          <button id="sidebarToggleBtn" class="icon-btn sidebar-toggle-btn" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Hide sessions" title="Hide sessions (Cmd+B)">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.5" width="11.6" height="11" rx="2.4"/><path d="M6.2 2.5v11"/></svg>
+          </button>
           <button id="selectModeBtn" class="icon-btn" type="button" title="Select multiple sessions" aria-label="Select multiple sessions" aria-pressed="false">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6"/>
@@ -2588,6 +2683,9 @@ button:disabled {
 
   <main class="main-stage" id="mainStage">
     <div id="emptyStage" class="empty-stage">
+      <button id="showSidebarEmptyBtn" class="icon-btn sidebar-restore-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Show sessions" title="Show sessions (Cmd+B)">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.5" width="11.6" height="11" rx="2.4"/><path d="M6.2 2.5v11"/></svg>
+      </button>
       <button id="emptyMenuBtn" class="btn mobile-menu-btn" type="button" style="margin-bottom:8px;">Browse Sessions</button>
       <div class="brand-logo" style="width:44px;height:44px;border-radius:12px;" aria-hidden="true">
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2609,6 +2707,9 @@ button:disabled {
         <div class="transcript-header-inner">
           <div class="header-top-row">
             <div class="header-title-area">
+              <button id="showSidebarBtn" class="icon-btn sidebar-restore-btn" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Show sessions" title="Show sessions (Cmd+B)">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.5" width="11.6" height="11" rx="2.4"/><path d="M6.2 2.5v11"/></svg>
+              </button>
               <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open sessions sidebar" title="Sessions">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
                   <path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>
@@ -2884,6 +2985,9 @@ button:disabled {
     emptyStage: document.getElementById('emptyStage'),
     emptyMenuBtn: document.getElementById('emptyMenuBtn'),
     mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+    sidebarToggleBtn: document.getElementById('sidebarToggleBtn'),
+    showSidebarBtn: document.getElementById('showSidebarBtn'),
+    showSidebarEmptyBtn: document.getElementById('showSidebarEmptyBtn'),
     usageView: document.getElementById('usageView'),
     usageInner: document.getElementById('usageInner'),
     transcriptView: document.getElementById('transcriptView'),
@@ -3936,7 +4040,68 @@ button:disabled {
     el.toolChips.innerHTML = parts.join('');
   }
 
+  const PIN_SVG = '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.8 1.6l4.6 4.6-1.2 1.2-1.4-.4-2.5 2.5.4 2.8-1.2 1.2-2.7-2.7-3.4 3.4-1-1 3.4-3.4-2.7-2.7 1.2-1.2 2.8.4 2.5-2.5-.4-1.4 1.2-1.2z"/></svg>';
+  const COLLAPSED_GROUPS_KEY = 'sessionmem_collapsed_groups';
+  const SIDEBAR_HIDDEN_KEY = 'sessionmem_sidebar_hidden';
+
+  function pinButtonHtml(s) {
+    if (state.bulkMode) return '';
+    const on = !!s.isPinned;
+    const label = on ? 'Unpin' : 'Pin';
+    return '<button type="button" class="pin-btn' + (on ? ' on' : '') + '" data-pin-id="' + escapeHtml(s.id) + '" data-pinned="' + on + '" aria-label="' + label + '" title="' + label + '">' + PIN_SVG + '</button>';
+  }
+
+  function groupBodyId(name) {
+    return 'sessionGroup-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  }
+
+  function loadCollapsedGroups() {
+    try {
+      const v = JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY) || '[]');
+      return new Set(Array.isArray(v) ? v.filter(x => typeof x === 'string') : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function toggleGroup(name) {
+    const collapsed = loadCollapsedGroups();
+    if (collapsed.has(name)) collapsed.delete(name); else collapsed.add(name);
+    try { localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...collapsed])); } catch (_) {}
+    renderSessionList();
+    const header = el.sessionList.querySelector('[data-group="' + CSS.escape(name) + '"]');
+    if (header) header.focus();
+  }
+
+  async function setPinned(id, pinned) {
+    try {
+      await apiFetch('/api/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessions: [id], pinned: pinned })
+      });
+    } catch (err) {
+      if (err.message !== 'Unauthorized' && err.message !== 'Missing auth token') {
+        showToast(err.message || 'Could not update the pin', true);
+      }
+      return;
+    }
+    await loadSessions({ silent: true });
+  }
+
+  // Re-renders replace every row, so keep keyboard focus on the same control afterwards
   function renderSessionList() {
+    const active = document.activeElement;
+    const focusAttr = active && el.sessionList.contains(active)
+      ? ['data-group', 'data-pin-id', 'data-session-id'].find(a => active.hasAttribute(a))
+      : undefined;
+    renderSessionRows();
+    if (!focusAttr) return;
+    const next = el.sessionList.querySelector('[' + focusAttr + '="' + CSS.escape(active.getAttribute(focusAttr)) + '"]');
+    if (next) next.focus();
+  }
+
+  function renderSessionRows() {
     const q = state.searchQuery.trim();
     state.lastVisibleIds = [];
 
@@ -3965,7 +4130,7 @@ button:disabled {
         const dt = parseSessionDate(hit);
         const matchedIdxAttr = typeof hit.matchedIndex === 'number' ? ' data-matched-index="' + hit.matchedIndex + '"' : '';
         html +=
-          '<button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(hit.id) + '"' + matchedIdxAttr + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
+          '<div class="session-row"><button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(hit.id) + '"' + matchedIdxAttr + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
             renderBulkCheckHtml(checked) +
             '<div class="session-item-body">' +
               '<div class="session-row-top">' +
@@ -3979,7 +4144,7 @@ button:disabled {
               '</div>' +
               (hit.snippet ? '<div class="search-snippet">' + highlightSnippet(hit.snippet, q) + '</div>' : '') +
             '</div>' +
-          '</button>';
+          '</button>' + pinButtonHtml(hit) + '</div>';
       }
       if (hits.length < total) {
         html += '<div style="padding:8px 10px;text-align:center;"><button type="button" class="btn" id="loadMoreSearchBtn" style="height:26px;font-size:11.5px;">Load more</button></div>';
@@ -4014,38 +4179,45 @@ button:disabled {
       groups.get(g).push(s);
     }
 
-    const pinSvg = '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.8 1.6l4.6 4.6-1.2 1.2-1.4-.4-2.5 2.5.4 2.8-1.2 1.2-2.7-2.7-3.4 3.4-1-1 3.4-3.4-2.7-2.7 1.2-1.2 2.8.4 2.5-2.5-.4-1.4 1.2-1.2z"/></svg>';
+    const collapsedGroups = loadCollapsedGroups();
     let html = '';
     for (const name of groupOrder) {
       const items = groups.get(name);
       if (!items || items.length === 0) continue;
+      const open = !collapsedGroups.has(name);
+      const bodyId = groupBodyId(name);
       html +=
-        '<div class="group-header">' +
-          '<span class="group-header-left">' + (name === 'Pinned' ? pinSvg : '') + escapeHtml(name) + '</span>' +
+        '<button type="button" class="group-header" data-group="' + escapeHtml(name) + '" aria-expanded="' + open + '" aria-controls="' + bodyId + '">' +
+          '<span class="group-header-left"><svg class="group-chevron" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' + (name === 'Pinned' ? PIN_SVG : '') + escapeHtml(name) + '</span>' +
           '<span class="group-count">' + items.length + '</span>' +
-        '</div>';
+        '</button>';
 
-      for (const s of items) {
-        state.lastVisibleIds.push(s.id);
-        const selected = !state.bulkMode && s.id === state.selectedId;
-        const checked = state.bulkMode && state.bulkSelected.has(s.id);
-        const dt = parseSessionDate(s);
-        html +=
-          '<button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(s.id) + '"' + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
-            renderBulkCheckHtml(checked) +
-            '<div class="session-item-body">' +
-              '<div class="session-row-top">' +
-                '<span class="session-title">' + escapeHtml(s.title || 'Untitled session') + '</span>' +
-                '<span class="session-time">' + escapeHtml(formatRelativeTime(dt)) + '</span>' +
+      // Collapsed groups render no rows, so arrow-key navigation skips them
+      let body = '';
+      if (open) {
+        for (const s of items) {
+          state.lastVisibleIds.push(s.id);
+          const selected = !state.bulkMode && s.id === state.selectedId;
+          const checked = state.bulkMode && state.bulkSelected.has(s.id);
+          const dt = parseSessionDate(s);
+          body +=
+            '<div class="session-row"><button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(s.id) + '"' + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
+              renderBulkCheckHtml(checked) +
+              '<div class="session-item-body">' +
+                '<div class="session-row-top">' +
+                  '<span class="session-title">' + escapeHtml(s.title || 'Untitled session') + '</span>' +
+                  '<span class="session-time">' + escapeHtml(formatRelativeTime(dt)) + '</span>' +
+                '</div>' +
+                '<div class="session-row-meta">' +
+                  '<span class="tool-mini-badge" style="color:' + toolColor(s.tool) + ';">' + toolIconSvg(s.tool, 12) + escapeHtml(s.toolName || s.tool) + '</span>' +
+                  (s.cwdShort ? '<span class="session-cwd" title="' + escapeHtml(s.cwdShort) + '">' + escapeHtml(folderLabel(s.cwdShort)) + '</span>' : '') +
+                  (s.messageCount ? '<span class="session-msgs">' + s.messageCount + '</span>' : '') +
+                '</div>' +
               '</div>' +
-              '<div class="session-row-meta">' +
-                '<span class="tool-mini-badge" style="color:' + toolColor(s.tool) + ';">' + toolIconSvg(s.tool, 12) + escapeHtml(s.toolName || s.tool) + '</span>' +
-                (s.cwdShort ? '<span class="session-cwd" title="' + escapeHtml(s.cwdShort) + '">' + escapeHtml(folderLabel(s.cwdShort)) + '</span>' : '') +
-                (s.messageCount ? '<span class="session-msgs">' + s.messageCount + '</span>' : '') +
-              '</div>' +
-            '</div>' +
-          '</button>';
+            '</button>' + pinButtonHtml(s) + '</div>';
+        }
       }
+      html += '<div id="' + bodyId + '"' + (open ? '' : ' hidden') + '>' + body + '</div>';
     }
     el.sessionList.innerHTML = html;
   }
@@ -5038,6 +5210,35 @@ button:disabled {
     sidebarOpener = null;
   }
 
+  // Desktop only: CSS hides the sidebar at widths above 860px; the mobile drawer is unaffected
+  function setSidebarHidden(hidden, persist) {
+    const shell = document.querySelector('.app-shell');
+    const active = document.activeElement;
+    shell.classList.toggle('sidebar-collapsed', hidden);
+    el.sidebarToggleBtn.setAttribute('aria-expanded', String(!hidden));
+    el.sidebarToggleBtn.setAttribute('aria-label', hidden ? 'Show sessions' : 'Hide sessions');
+    el.sidebarToggleBtn.title = hidden ? 'Show sessions (Cmd+B)' : 'Hide sessions (Cmd+B)';
+    if (persist !== false) {
+      try { localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? '1' : '0'); } catch (_) {}
+    }
+    // The control that had focus may now be display:none; move focus to the one that is shown
+    if (hidden && active && el.sidebar.contains(active)) {
+      const restore = Array.from(document.querySelectorAll('.sidebar-restore-btn')).find(b => b.offsetParent !== null);
+      if (restore) restore.focus();
+    } else if (!hidden && active && active.classList.contains('sidebar-restore-btn')) {
+      el.sidebarToggleBtn.focus();
+    }
+  }
+
+  function isSidebarHidden() {
+    return document.querySelector('.app-shell').classList.contains('sidebar-collapsed');
+  }
+
+  setSidebarHidden(localStorage.getItem(SIDEBAR_HIDDEN_KEY) === '1', false);
+  el.sidebarToggleBtn.addEventListener('click', () => setSidebarHidden(!isSidebarHidden()));
+  el.showSidebarBtn.addEventListener('click', () => setSidebarHidden(false));
+  el.showSidebarEmptyBtn.addEventListener('click', () => setSidebarHidden(false));
+
   function clearSearch() {
     state.searchQuery = '';
     el.searchInput.value = '';
@@ -5093,6 +5294,16 @@ button:disabled {
   });
 
   el.sessionList.addEventListener('click', (e) => {
+    const pinBtn = e.target.closest('.pin-btn');
+    if (pinBtn) {
+      setPinned(pinBtn.getAttribute('data-pin-id'), pinBtn.getAttribute('data-pinned') !== 'true');
+      return;
+    }
+    const groupBtn = e.target.closest('.group-header[data-group]');
+    if (groupBtn) {
+      toggleGroup(groupBtn.getAttribute('data-group'));
+      return;
+    }
     const item = e.target.closest('.session-item');
     if (!item) return;
     const id = item.getAttribute('data-session-id');
@@ -5359,6 +5570,13 @@ button:disabled {
     if (!el.authOverlay.hidden) return;
     const target = e.target;
     const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+      if (isMobileNav()) return;
+      e.preventDefault();
+      setSidebarHidden(!isSidebarHidden());
+      return;
+    }
 
     // Plain Cmd/Ctrl+F stays with the browser; Alt+Cmd/Ctrl+F is the in-transcript filter.
     if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'k' || (e.altKey && e.key.toLowerCase() === 'f'))) {

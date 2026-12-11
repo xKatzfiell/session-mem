@@ -132,6 +132,16 @@ class FakeWorld implements SessionCache, TitleStore {
     return changed;
   }
 
+  setPinned(pinned: boolean, ids: string[]): number {
+    let changed = 0;
+    for (const id of ids) {
+      if (pinned ? !this.pinned.has(id) : this.pinned.has(id)) changed++;
+      if (pinned) this.pinned.add(id);
+      else this.pinned.delete(id);
+    }
+    return changed;
+  }
+
   unhideAll(): number {
     const n = this.hidden.size;
     this.hidden.clear();
@@ -426,6 +436,7 @@ test('protected endpoints return 401 without a token and never leak content', as
       ['GET', '/api/usage', undefined],
       ['POST', '/api/delete', `{"session":"${CLAUDE_ID}"}`],
       ['POST', '/api/hide', `{"session":"${CLAUDE_ID}"}`],
+      ['POST', '/api/pin', `{"sessions":["${CLAUDE_ID}"],"pinned":true}`],
       ['POST', '/api/unhide', '{"all":true}'],
     ];
     for (const [method, path, body] of cases) {
@@ -979,6 +990,46 @@ test('hide, list hidden and unhide by ID, by tool, and all', async () => {
 
     const none = await send(h.port, { method: 'POST', path: '/api/unhide', headers: auth, body: '{"all":true}' });
     assert.equal(none.json().message, 'No hidden sessions were restored');
+  } finally {
+    await h.stop();
+  }
+});
+
+test('pin: pins and unpins visible sessions, list shows isPinned, pinned first', async () => {
+  const h = await startHarness();
+  try {
+    const pinCodex = await send(h.port, { method: 'POST', path: '/api/pin', headers: auth, body: JSON.stringify({ sessions: [CODEX_ID], pinned: true }) });
+    assert.equal(pinCodex.status, 200);
+    assert.deepEqual(pinCodex.json(), { ok: true, pinned: true, changed: 1, pinnedIds: [CODEX_ID], message: 'Pinned 1 session' });
+
+    const list = (await send(h.port, { path: '/api/sessions', headers: auth })).json() as { sessions: Array<{ id: string; isPinned: boolean }> };
+    assert.deepEqual(list.sessions.map((s) => [s.id, s.isPinned]), [[CLAUDE_ID, true], [CODEX_ID, true]]);
+
+    const search = (await send(h.port, { path: '/api/search?q=codex', headers: auth })).json() as { hits: Array<{ id: string; isPinned: boolean }> };
+    assert.equal(search.hits.find((hit) => hit.id === CODEX_ID)?.isPinned, true);
+
+    const unpin = await send(h.port, { method: 'POST', path: '/api/pin', headers: auth, body: JSON.stringify({ sessions: [CLAUDE_ID, CODEX_ID], pinned: false }) });
+    assert.deepEqual(unpin.json(), { ok: true, pinned: false, changed: 2, pinnedIds: [CLAUDE_ID, CODEX_ID], message: 'Unpinned 2 sessions' });
+    const after = (await send(h.port, { path: '/api/sessions', headers: auth })).json() as { sessions: Array<{ isPinned: boolean }> };
+    assert.ok(after.sessions.every((s) => s.isPinned === false));
+  } finally {
+    await h.stop();
+  }
+});
+
+test('pin rejects unknown, hidden and traversal IDs (404), and bad bodies (400)', async () => {
+  const h = await startHarness();
+  try {
+    const post = (body: string) => send(h.port, { method: 'POST', path: '/api/pin', headers: auth, body });
+    assert.equal((await post(JSON.stringify({ sessions: ['claude:standard:nope'], pinned: true }))).status, 404);
+    assert.equal((await post(JSON.stringify({ sessions: [HIDDEN_ID], pinned: true }))).status, 404, 'hidden sessions cannot be pinned');
+    assert.equal((await post(JSON.stringify({ sessions: ['../../etc/passwd'], pinned: true }))).status, 404);
+    assert.equal((await post(JSON.stringify({ sessions: [CODEX_ID] }))).status, 400, 'pinned must be a boolean');
+    assert.equal((await post(JSON.stringify({ sessions: [CODEX_ID], pinned: 'yes' }))).status, 400);
+    assert.equal((await post(JSON.stringify({ sessions: [], pinned: true }))).status, 400);
+    assert.equal((await post('nope')).status, 400);
+    assert.equal((await post(JSON.stringify({ sessions: Array.from({ length: 501 }, (_, i) => `x${i}`), pinned: true }))).status, 400);
+    assert.equal((await send(h.port, { path: '/api/pin', headers: auth })).status, 405);
   } finally {
     await h.stop();
   }

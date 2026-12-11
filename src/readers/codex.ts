@@ -16,6 +16,7 @@ import {
   modificationDate,
   optObject,
   optString,
+  sessionsReadRef,
 } from '../session-helpers.ts';
 
 /** Value and indexed title at build time. The title is part of validity, so a renamed thread refreshes. */
@@ -60,6 +61,7 @@ export function codexSessionTitles(indexPath: string = sessionLocations().codexI
 export function parseCodexSession(path: string, indexedTitles: Map<string, string> = new Map()): Session {
   const msgs: Message[] = [];
   let cwd = '';
+  const readRefs: string[] = [];
   const stem = basename(path, extname(path));
   let sessionId = [...stem].slice(-36).join('');
 
@@ -89,6 +91,12 @@ export function parseCodexSession(path: string, indexedTitles: Map<string, strin
       payloadCwd = optString(payload, 'cwd');
       role = optString(payload, 'role');
       content = payload.content;
+      // Completed MCP calls: { type: 'McpToolCall', server, tool, arguments } under event_msg.
+      const item = payloadType === 'item_completed' ? optObject(payload, 'item') : undefined;
+      if (item?.type === 'McpToolCall') {
+        const id = sessionsReadRef(`${optString(item, 'server') ?? ''}__${optString(item, 'tool') ?? ''}`, item.arguments);
+        if (id !== undefined) readRefs.push(id);
+      }
     } catch {
       continue;
     }
@@ -114,6 +122,7 @@ export function parseCodexSession(path: string, indexedTitles: Map<string, strin
     messages: msgs,
     modified: modificationDate(path),
     nativeTitle: indexedTitles.get(sessionId) ?? null,
+    readRefs,
   });
 }
 

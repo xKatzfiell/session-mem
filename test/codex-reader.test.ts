@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sessionLinks } from '../src/links.ts';
+import { makeSession } from '../src/session-helpers.ts';
 import { codexSessions, codexSessionTitles } from '../src/readers/codex.ts';
 
 function withTempDir(run: (root: string) => void): void {
@@ -87,5 +89,26 @@ test('a renamed thread refreshes the cached session without a transcript change'
 
     writeFileSync(indexPath, '{"id":"rename-me","thread_name":"New name"}');
     assert.equal(codexSessions(dir, indexPath)[0].title, 'New name');
+  });
+});
+
+test('a completed sessionmem sessions_read McpToolCall is recorded as a read ref and links the read chat', () => {
+  withTempDir((root) => {
+    const dir = join(root, 'sessions', '2026', '12', '10');
+    mkdirSync(dir, { recursive: true });
+    // Shape as Codex writes it (ids redacted): event_msg / item_completed / McpToolCall.
+    writeFileSync(join(dir, 'rollout-reader.jsonl'), [
+      '{"type":"session_meta","payload":{"id":"codex-reader-1","cwd":"/tmp/demo"}}',
+      '{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"what did the other chat decide?"}]}}',
+      '{"type":"event_msg","payload":{"type":"item_completed","thread_id":"t1","turn_id":"u1","item":{"type":"McpToolCall","id":"exec-1","server":"sessionmem","tool":"sessions_read","arguments":{"session_id":"claude:standard:abc-1234","mode":"head","limit":4},"status":"completed"},"started_at_ms":1,"completed_at_ms":2}}',
+      '{"type":"event_msg","payload":{"type":"item_completed","thread_id":"t1","turn_id":"u1","item":{"type":"McpToolCall","id":"exec-2","server":"sessionmem","tool":"sessions_list","arguments":{"tool":"claude"},"status":"completed"}}}',
+      '{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","server":"other","tool":"sessions_read","arguments":{"session_id":"nope"}}}}',
+      '{"type":"response_item","payload":{"type":"custom_tool_call","name":"exec","input":"tools.mcp__sessionmem__sessions_read({session_id:\\\"quoted\\\"})"}}',
+    ].join('\n'));
+    const [reader] = codexSessions(join(root, 'sessions'), join(root, 'missing-index.jsonl'));
+    assert.deepEqual(reader?.readRefs, ['claude:standard:abc-1234']);
+
+    const read = makeSession({ tool: 'claude', sessionId: 'abc-1234', path: '/f', cwd: '', messages: [] });
+    assert.deepEqual(sessionLinks([read, reader!]).map((l) => [l.from, l.to, l.kind]), [[read.id, reader!.id, 'mcp-read']]);
   });
 });

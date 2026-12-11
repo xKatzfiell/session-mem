@@ -562,6 +562,33 @@ export function makeSession(init: SessionInit): Session {
   };
 }
 
+// MARK: - SessionMem read links
+
+/**
+ * SessionMem's `sessions_read` tool name as agents write it: `mcp__sessionmem__sessions_read` (Claude),
+ * `mcp_sessionmem_sessions_read` (Gemini CLI style), `sessionmem__sessions_read` or `sessionmem.sessions_read`.
+ * Codex passes `server__tool`.
+ */
+const SESSIONS_READ_TOOL = /^(?:mcp__|mcp_)?sessionmem(?:__|[_./])sessions_read$/;
+
+/**
+ * `session_id` argument of a SessionMem `sessions_read` call, or undefined for any other tool.
+ * `args` is the arguments object or its JSON text. Used by the readers that record tool calls.
+ */
+export function sessionsReadRef(toolName: unknown, args: unknown): string | undefined {
+  if (typeof toolName !== 'string' || !SESSIONS_READ_TOOL.test(toolName)) return undefined;
+  let input = args;
+  if (typeof input === 'string') {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      return undefined;
+    }
+  }
+  const id = isObject(input) ? input.session_id : undefined;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
 /** `Session.folderName`. */
 export function folderName(session: Pick<Session, 'cwd'>): string {
   return session.cwd === '' ? '' : lastPathComponent(session.cwd);

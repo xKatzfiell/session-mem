@@ -51,7 +51,7 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
         </IconButton>
       )}
       <div className="mt-2 flex flex-col items-center gap-2">
-        <IconButton label="Links" aria-current={view === 'links' ? 'page' : undefined} className={current(view === 'links')} onClick={() => onView('links')}>
+        <IconButton label="Threads" aria-current={view === 'links' ? 'page' : undefined} className={current(view === 'links')} onClick={() => onView('links')}>
           <IconLinks />
         </IconButton>
       </div>

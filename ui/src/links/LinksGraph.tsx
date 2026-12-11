@@ -291,7 +291,7 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
       <svg
         ref={svgRef}
         role="group"
-        aria-label="Linked chats graph"
+        aria-label="Threads graph"
         className="absolute inset-0 size-full cursor-grab touch-none select-none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

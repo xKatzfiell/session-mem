@@ -114,7 +114,7 @@ These numbers are character counts, not token counts, and they measure different
 
 **claude-mem.** The worker serves a React viewer and a "My Work" page on `http://localhost:<port>/`. Its default port is `37700 + (uid % 100)` (troubleshooting). Its UI covers requests, focus areas, review cards and rules (README, "What You Get").
 
-**SessionMem.** A React UI at `/` with session list, search, session detail, Links, Usage (per-session tokens and cost), quota rings and Settings. The default port is 38701 on macOS and Linux for uid 501 (`src/platform.ts`).
+**SessionMem.** A React UI at `/` with session list, search, session detail, Threads, Usage (per-session tokens and cost), quota rings and Settings. The default port is 38701 on macOS and Linux for uid 501 (`src/platform.ts`).
 
 The claude-mem UI is organized around memory and rules. The SessionMem UI is organized around sessions.
 
@@ -151,7 +151,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 - You want **everything local**, with no telemetry and no cloud.
 - You want the **history that already exists** on disk, including sessions from before you installed anything.
 - You want **read-only access** to agent data, with external databases opened read-only and deletes that only go to the Trash.
-- You want **resume and transfer** across agents, and a Links view of how chats connect.
+- You want **resume and transfer** across agents, and a Threads view of how chats connect.
 - You want **zero runtime npm dependencies**, and you prefer to install with `npm` and keep the footprint small.
 - You want **predictable per-call token costs** for each MCP tool, with the limits documented in the source.
 - You need **CI-tested support** on macOS, Linux and Windows with Node 22 and 24.

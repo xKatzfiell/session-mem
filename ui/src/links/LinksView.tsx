@@ -16,7 +16,7 @@ export function LinksView() {
   } else if (!data) {
     body = error ? (
       <div role="alert">
-        <EmptyState title="Couldn't load linked chats" description={error} action={<Button onClick={reload}>Try again</Button>} />
+        <EmptyState title="Couldn't load threads" description={error} action={<Button onClick={reload}>Try again</Button>} />
       </div>
     ) : showSkeleton ? (
       <div aria-busy="true" className="flex flex-col gap-2">
@@ -25,11 +25,11 @@ export function LinksView() {
       </div>
     ) : null;
   } else {
-    body = <EmptyState title="No linked chats yet." description="Transfers and SessionMem MCP reads show up here." />;
+    body = <EmptyState title="No threads yet." description="When a chat continues in another agent or reads another chat over MCP, the thread shows up here." />;
   }
 
   return (
-    <ViewFrame title="Links" fill={graph}>
+    <ViewFrame title="Threads" fill={graph}>
       {body}
     </ViewFrame>
   );

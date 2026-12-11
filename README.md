@@ -96,7 +96,7 @@ Detailed, sourced comparison with claude-mem, including when claude-mem is the b
 - **Search** over titles, paths and transcripts, with an FTS5 index. Turkish and English text are both handled: queries fold case and dotted or dotless `i`, and common Turkish and English suffixes are matched by stem. Three or more terms rank by BM25.
 - **Resume** a session in its own agent, using the command that agent supports (for example `claude --resume`).
 - **Transfer** a session to another agent. SessionMem builds a handoff Markdown from the source transcript and either copies it to the clipboard or writes it to a handoff file, depending on the target.
-- **Links**: a graph of transfers and of MCP reads, so you can see how chats connect.
+- **Threads**: a graph of transfers and of MCP reads, so you can see how chats connect across agents.
 - **Usage and quota**: per-session token, cost and duration figures, and quota rings for Claude Code's 5-hour and 7-day windows. Quota data comes from Claude Code's status line JSON, cached locally.
 - **Pin and hide** sessions. Sessions that share a database can only be hidden, not deleted.
 - **Secret redaction** on every output boundary (MCP results, worker JSON and handoff files). `<private>...</private>` blocks, PEM private keys, common token shapes and `key=value` pairs with secret-like names are masked.
@@ -116,7 +116,7 @@ Detailed, sourced comparison with claude-mem, including when claude-mem is the b
 
 ## Web UI tour
 
-The worker serves the web UI at `/` (React, Tailwind v4, Vite). It has a left rail with the quota rings and view switches, a sidebar with agent chips, search and the session list, and a main area for the session detail, the Links graph, Usage and Settings. Cmd/Ctrl+B toggles the sidebar. `/app` redirects to `/`.
+The worker serves the web UI at `/` (React, Tailwind v4, Vite). It has a left rail with the quota rings and view switches, a sidebar with agent chips, search and the session list, and a main area for the session detail, the Threads graph, Usage and Settings. Cmd/Ctrl+B toggles the sidebar. `/app` redirects to `/`.
 
 Both are bound to `127.0.0.1` and need the per-install token.
 

@@ -562,6 +562,119 @@ button:disabled {
   flex: 0 0 auto;
 }
 
+/* Rail quota hover card: one shared element, fixed beside the hovered ring so the rail's overflow cannot clip it */
+.quota-pop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  width: 280px;
+  padding: 12px 14px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-popover);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms var(--ease-openbot), visibility 120ms;
+}
+
+.quota-pop.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.quota-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.quota-pop-head b,
+.quota-pop-agent b,
+.quota-pop-pct {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.quota-pop-agent {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.quota-pop-tool {
+  display: inline-flex;
+}
+
+.quota-pop-grid {
+  display: grid;
+  grid-template-columns: 52px minmax(56px, 1fr) max-content max-content;
+  column-gap: 10px;
+  row-gap: 9px;
+  align-items: center;
+}
+
+.quota-pop-label,
+.quota-pop-reset,
+.quota-pop-muted,
+.quota-pop-notes,
+.quota-pop-foot {
+  color: var(--text-secondary);
+}
+
+.quota-pop-reset,
+.quota-pop-pct {
+  white-space: nowrap;
+}
+
+.quota-pop-pct {
+  text-align: right;
+}
+
+.quota-pop-reset {
+  text-align: right;
+}
+
+.quota-pop-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+
+.quota-pop-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: var(--primary-fill);
+}
+
+.quota-pop-notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.quota-pop-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 11.5px;
+}
+
 .quota-ring-box {
   position: relative;
   width: 42px;
@@ -3031,6 +3144,7 @@ button.group-header:hover {
 
 <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
+<div id="quotaPop" class="quota-pop" role="tooltip"></div>
 <script>
 (() => {
   'use strict';
@@ -3125,6 +3239,7 @@ button.group-header:hover {
     searchKbd: document.getElementById('searchKbd'),
     toolChips: document.getElementById('toolChips'),
     quotaStrip: document.getElementById('quotaStrip'),
+    quotaPop: document.getElementById('quotaPop'),
     sessionList: document.getElementById('sessionList'),
     bulkBar: document.getElementById('bulkBar'),
     bulkCount: document.getElementById('bulkCount'),
@@ -3976,8 +4091,76 @@ button.group-header:hover {
     loadSessions();
   }
 
+  // Hover/focus card for a rail ring: header, agent row, then bars (quota) or muted info lines (local/activity)
+  function quotaPopoverHtml(q) {
+    const daily = q.dailyWindow || null;
+    const weekly = q.weeklyWindow || null;
+    const dSess = typeof q.dailySessions === 'number' ? q.dailySessions : 0;
+    const wSess = typeof q.weeklySessions === 'number' ? q.weeklySessions : 0;
+    const rows = [];
+    const notes = [];
+    if (q.kind === 'local') {
+      notes.push('Local runtime · Unlimited quota');
+      notes.push('Activity: ' + dSess + ' today · ' + wSess + ' this week');
+    } else if (q.kind === 'quota') {
+      for (const [w, fallback] of [[daily, '5-hour'], [weekly, 'Weekly']]) {
+        if (!w || typeof w.remainingPercent !== 'number') continue;
+        const rem = Math.max(0, Math.min(100, w.remainingPercent));
+        const name = (w.label && { '5h': '5-hour', '7d': 'Weekly' }[w.label]) || fallback;
+        rows.push(
+          '<span class="quota-pop-label">' + escapeHtml(name) + '</span>' +
+          '<span class="quota-pop-bar"><span class="quota-pop-fill" style="width:' + rem + '%"></span></span>' +
+          '<span class="quota-pop-pct">' + Math.round(rem) + '% left</span>' +
+          '<span class="quota-pop-reset">' + escapeHtml(w.resetsInText || '') + '</span>'
+        );
+      }
+      if (dSess > 0 || wSess > 0) notes.push('Sessions: ' + dSess + ' today · ' + wSess + ' this week');
+      if (!q.available && q.hint) notes.push(q.hint);
+    } else {
+      notes.push('24h: ' + dSess + ' session' + (dSess === 1 ? '' : 's') + ' · 7d: ' + wSess + ' session' + (wSess === 1 ? '' : 's'));
+      if (q.hint) notes.push(q.hint);
+    }
+    const ageMin = Math.floor((Date.now() - state.quotasAt) / 60000);
+    const freshness = ageMin < 1 ? 'updated just now' : 'updated ' + ageMin + ' min ago';
+    return '<div class="quota-pop-head"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><b>Usage</b></div>' +
+      '<div class="quota-pop-agent"><span class="quota-pop-tool" style="color:' + toolColor(q.tool) + ';">' + toolIconSvg(q.tool, 16) + '</span><b>' + escapeHtml(q.toolName || q.tool) + '</b>' +
+        (q.planType ? '<span class="quota-pop-muted">(' + escapeHtml(q.planType) + ')</span>' : '') + '</div>' +
+      (rows.length ? '<div class="quota-pop-grid">' + rows.join('') + '</div>' : '') +
+      (notes.length ? '<div class="quota-pop-notes">' + notes.map(n => '<span>' + escapeHtml(n) + '</span>').join('') + '</div>' : '') +
+      '<div class="quota-pop-foot">' + freshness + '</div>';
+  }
+
+  let quotaPopCard = null;
+
+  function hideQuotaPop() {
+    if (!quotaPopCard) return;
+    quotaPopCard.removeAttribute('aria-describedby');
+    quotaPopCard = null;
+    el.quotaPop.classList.remove('open');
+  }
+
+  function showQuotaPop(card) {
+    const q = (state.quotas || []).find(x => x.tool === card.getAttribute('data-quota-tool'));
+    if (!q) return;
+    hideQuotaPop();
+    quotaPopCard = card;
+    el.quotaPop.innerHTML = quotaPopoverHtml(q);
+    // Sit to the right of the ring, centred on it, kept inside the viewport
+    const r = card.getBoundingClientRect();
+    const w = el.quotaPop.offsetWidth;
+    const h = el.quotaPop.offsetHeight;
+    el.quotaPop.style.left = Math.max(8, Math.min(r.right + 8, window.innerWidth - w - 8)) + 'px';
+    el.quotaPop.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8)) + 'px';
+    el.quotaPop.classList.add('open');
+    card.setAttribute('aria-describedby', 'quotaPop');
+  }
+
   function renderQuotaStrip() {
     syncRailActive();
+    // Re-render replaces the ring under the pointer or focus; keep its card open on the new element
+    const keepTool = quotaPopCard && (quotaPopCard.matches(':hover') || quotaPopCard === document.activeElement)
+      ? quotaPopCard.getAttribute('data-quota-tool') : null;
+    hideQuotaPop();
     const list = state.quotas || [];
     if (list.length === 0) {
       el.quotaStrip.hidden = true;
@@ -4016,41 +4199,20 @@ button.group-header:hover {
         ? '<circle class="quota-ring-arc" cx="21" cy="21" r="' + rInner + '" stroke-width="3.2" stroke="' + innerStroke + '" stroke-dasharray="' + cInner.toFixed(2) + '" stroke-dashoffset="' + (cInner * (1 - innerPct / 100)).toFixed(2) + '"' + (isQuota ? '' : ' opacity="0.85"') + '/>'
         : '';
 
-      // Outer ring = weekly window, inner ring = daily window (activity rings use 7 days / 24 hours)
-      const longWin = l => ({ '5h': '5 hours', '7d': '7 days', '24h': '24 hours' })[l] || l;
-      const tipLines = [q.toolName + (q.planType ? ' (' + q.planType + ')' : '')];
-      if (q.kind !== 'local') {
-        tipLines.push('outer ' + (weekly ? longWin(weekly.label) : '7 days') + ' · inner ' + (daily ? longWin(daily.label) : '24 hours'));
-      }
-      const ageMin = Math.floor((Date.now() - state.quotasAt) / 60000);
-      const freshness = ageMin < 1 ? 'updated just now' : 'updated ' + ageMin + ' min ago';
+      // Short accessible name only; the full details live in the hover card
+      let ariaValue;
       if (q.kind === 'local') {
-        tipLines.push('Local runtime · Unlimited quota');
-        tipLines.push('Activity: ' + dSess + ' today · ' + wSess + ' this week');
+        ariaValue = 'local runtime';
       } else if (isQuota) {
-        if (daily) {
-          tipLines.push((daily.label || '5h') + ' (daily): ' + Math.round(dRem) + '% left' + (daily.resetsInText ? ' · resets in ' + daily.resetsInText : ''));
-        }
-        if (weekly) {
-          tipLines.push((weekly.label || '7d') + ' (weekly): ' + Math.round(wRem) + '% left' + (weekly.resetsInText ? ' · resets in ' + weekly.resetsInText : ''));
-        }
-        if (dSess > 0 || wSess > 0) {
-          tipLines.push('Sessions: ' + dSess + ' today · ' + wSess + ' this week');
-        }
-        if (!q.available && q.hint) {
-          tipLines.push(q.hint);
-        }
+        const lowRem = [dRem, wRem].filter(v => v !== null);
+        ariaValue = lowRem.length > 0 ? Math.round(Math.min(...lowRem)) + '% left' : 'no quota data';
       } else {
-        tipLines.push('24h: ' + dSess + ' session' + (dSess === 1 ? '' : 's') + ' · 7d: ' + wSess + ' session' + (wSess === 1 ? '' : 's'));
-        if (q.hint) tipLines.push(q.hint);
+        ariaValue = dSess + ' session' + (dSess === 1 ? '' : 's') + ' today';
       }
-
-      tipLines.push(freshness);
-
-      const tipText = tipLines.join('\n');
+      const ariaText = q.toolName + (q.planType ? ' (' + q.planType + ')' : '') + ': ' + ariaValue;
 
       parts.push(
-        '<button type="button" class="quota-card" data-quota-tool="' + escapeHtml(q.tool) + '" aria-label="' + escapeHtml(tipText) + '" title="' + escapeHtml(tipText) + '">' +
+        '<button type="button" class="quota-card" data-quota-tool="' + escapeHtml(q.tool) + '" aria-label="' + escapeHtml(ariaText) + '">' +
           '<div class="quota-ring-box">' +
             '<svg class="quota-ring-svg" viewBox="0 0 42 42" aria-hidden="true">' +
               '<circle class="quota-ring-track" cx="21" cy="21" r="' + rOuter + '" stroke-width="3.2"/>' +
@@ -4066,6 +4228,8 @@ button.group-header:hover {
 
     el.quotaStrip.innerHTML = parts.join('');
     el.quotaStrip.hidden = false;
+    const again = keepTool && Array.from(el.quotaStrip.querySelectorAll('[data-quota-tool]')).find(c => c.getAttribute('data-quota-tool') === keepTool);
+    if (again) showQuotaPop(again);
   }
 
   function updateHiddenBadge() {
@@ -5663,6 +5827,26 @@ button.group-header:hover {
     if (!e.target.closest('[data-quota-tool]')) return;
     // Rings open the overall Usage view only; they do not change the agent filter
     openUsageView();
+  });
+
+  // Quota hover card: mouse and keyboard focus show it, leaving, blur, scroll, resize and Escape hide it
+  el.quotaStrip.addEventListener('mouseover', (e) => {
+    const card = e.target.closest('.quota-card');
+    if (card && card !== quotaPopCard) showQuotaPop(card);
+  });
+  el.quotaStrip.addEventListener('mouseout', (e) => {
+    const card = e.target.closest('.quota-card');
+    if (card && !card.contains(e.relatedTarget)) hideQuotaPop();
+  });
+  el.quotaStrip.addEventListener('focusin', (e) => {
+    const card = e.target.closest('.quota-card');
+    if (card) showQuotaPop(card);
+  });
+  el.quotaStrip.addEventListener('focusout', hideQuotaPop);
+  document.addEventListener('scroll', hideQuotaPop, true);
+  window.addEventListener('resize', hideQuotaPop);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideQuotaPop();
   });
 
   el.railSessionsBtn.addEventListener('click', () => {

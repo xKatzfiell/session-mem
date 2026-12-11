@@ -36,7 +36,11 @@ The full `npm run build` also compiles `src/`.
 | `src/usage/` | Usage view, stacked daily cost chart, number formats. |
 | `src/settings/` | Settings view (agents, duplicates, theme, about) and the `Switch` control. |
 | `src/links/` | Linked chats view. |
-| `src/app/useSidebarHidden.ts` | Sidebar visibility, `sessionmem_sidebar_hidden`, Cmd/Ctrl+B. |
+| `src/app/useSidebarHidden.ts` | Sidebar visibility, `sessionmem_sidebar_hidden`, Cmd/Ctrl+B (ignored on phones). |
+| `src/app/sidebarContext.tsx` | `SidebarProvider` / `useSidebar()`: the shared session list (one request), agent filter, mobile drawer, hidden dialog. |
+| `src/app/hide.ts` | `hideWithUndo`: hides sessions and shows the Undo toast (sidebar and detail). |
+| `src/components/TokenDialog.tsx` | Shown on a missing or rejected token (`sessionmem:auth-required`). |
+| `src/components/LiveIndicator.tsx` | Live / Paused indicator from `useLiveStatus()`. |
 | `src/components/ui/` | Primitives: Button, IconButton, Tooltip, Popover, Menu, Dialog, ConfirmDialog, Toast, Chip, Segmented, Spinner, Skeleton, EmptyState. |
 | `src/components/` | App-level pieces: IconRail, SessionSidebar, AgentIcon, icons. |
 | `src/sessions/` | Pure session helpers (date groups). |
@@ -69,6 +73,6 @@ Use the class names. Do not write hex values or `neutral-*` in components. The d
 - Buttons: `<Button variant="primary|secondary|ghost|danger" size="sm|md">`. Icon-only: `<IconButton label="...">`. The label is the accessible name and the tooltip.
 - Menus: `<Menu label="..." items={[{ id, label, onSelect, danger? }]}>trigger</Menu>`.
 - Confirmations: `<ConfirmDialog open title message confirmLabel danger onConfirm onCancel />`. Delete actions are confirmed.
-- Feedback: `useToast()('Pinned 1 session')`, or `useToast()('Could not save', 'error')`.
+- Feedback: `useToast()('Pinned 1 session')`, or `useToast()('Could not save', 'error')`. With an action: `useToast()('Session hidden', 'info', { label: 'Undo', onClick })`.
 - Focus: every control gets the focus ring from the base layer. Do not remove outlines without a replacement.
 - Motion: respect reduced motion. The global rule in `index.css` shortens animations; do not add `motion-safe` checks by hand unless the animation is essential.

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorText, request, type MutationResult } from './client';
-import { subscribeSessionsChanged } from './events';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ApiError, errorText, request, type MutationResult } from './client';
+import { getLiveStatus, subscribeLiveStatus, subscribeSessionsChanged, type LiveStatus } from './events';
 import { readPaths } from './endpoints';
 import type {
   AITool,
@@ -21,6 +21,8 @@ export interface Resource<T> {
   data: T | null;
   /** Human text, or null. */
   error: string | null;
+  /** HTTP status of the last failed request (404 means the item is gone), or null. */
+  status: number | null;
   /** True until the first response (success or failure). */
   loading: boolean;
   reload: () => void;
@@ -40,9 +42,10 @@ interface ResourceOptions {
 export function useResource<T>(path: string | null, options: ResourceOptions = {}): Resource<T> {
   const { live = true, enabled = true } = options;
   const active = enabled && path !== null;
-  const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({
+  const [state, setState] = useState<{ data: T | null; error: string | null; status: number | null; loading: boolean }>({
     data: null,
     error: null,
+    status: null,
     loading: active,
   });
   const [tick, setTick] = useState(0);
@@ -59,11 +62,13 @@ export function useResource<T>(path: string | null, options: ResourceOptions = {
     setState((prev) => ({ ...prev, loading: true }));
     request<T>(path, { signal: controller.signal })
       .then((data) => {
-        if (id === latest.current) setState({ data, error: null, loading: false });
+        if (id === latest.current) setState({ data, error: null, status: null, loading: false });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || id !== latest.current) return;
-        setState((prev) => ({ data: prev.data, error: errorText(error, 'Could not load data.'), loading: false }));
+        const status = error instanceof ApiError ? error.status : null;
+        // A 404 means the item is gone: drop the stale data too. Other failures keep the last good data.
+        setState((prev) => ({ data: status === 404 ? null : prev.data, error: errorText(error, 'Could not load data.'), status, loading: false }));
       });
     return () => controller.abort();
   }, [path, active, tick]);
@@ -79,6 +84,11 @@ export function useResource<T>(path: string | null, options: ResourceOptions = {
 /** Sessions list (GET /api/sessions). Defaults match the sidebar: up to 500 rows. */
 export function useSessions(params: { q?: string; tool?: AITool | ''; limit?: number } = {}): Resource<SessionsListDTO> {
   return useResource<SessionsListDTO>(readPaths.sessions({ limit: 500, ...params }));
+}
+
+/** Live connection state for the indicator (connected, reconnecting, offline). */
+export function useLiveStatus(): LiveStatus {
+  return useSyncExternalStore(subscribeLiveStatus, getLiveStatus);
 }
 
 /** One session with its messages (GET /api/sessions/{id}). Pass null to skip. */

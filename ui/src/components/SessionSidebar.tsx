@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { useSearch, useSessions, type AITool, type SearchHitDTO, type SessionsListDTO, type SessionSummaryDTO } from '../api';
+import { readPaths, useSearch, type AITool, type SearchHitDTO, type SearchResponseDTO, type SessionSummaryDTO, type SessionsListDTO } from '../api';
+import { request } from '../api/client';
 import { useSelection } from '../app/selection';
+import { useSidebar } from '../app/sidebarContext';
 import { groupSessions } from '../sessions/groupSessions';
-import { IconButton } from './ui';
+import { Button, IconButton, useToast } from './ui';
+import { LiveIndicator } from './LiveIndicator';
 import { AgentChips } from '../sidebar/AgentChips';
 import { BulkBar } from '../sidebar/BulkBar';
-import { HiddenDialog } from '../sidebar/HiddenDialog';
 import { SearchBox } from '../sidebar/SearchBox';
 import { SessionList, type Section } from '../sidebar/SessionList';
 import type { RowData } from '../sidebar/SessionRow';
 import { HiddenGlyph, RefreshGlyph, SelectGlyph } from '../sidebar/icons';
 import { useSidebarActions } from '../sidebar/useSidebarActions';
 import { useCollapsedGroups, useDebounced, useDelayedFlag } from '../sidebar/useSidebarState';
+
+const PAGE = 100;
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
 const toRow = (s: SessionSummaryDTO): RowData => ({
   id: s.id,
@@ -46,30 +51,40 @@ function hitRow(hit: SearchHitDTO, known: Map<string, SessionSummaryDTO>, query:
 // Auto-select on first load only where the legacy UI did: the sessions view with nothing selected, on a wide window.
 const ON_SESSIONS_VIEW = /^(#\/?(sessions)?\/?)?$/;
 
-/** Session list sidebar: search, agent filter, date groups, row actions, multi-select and hidden sessions. */
+/**
+ * Session list sidebar: search, agent filter, date groups, row actions, multi-select and hidden sessions.
+ * On phones (<=860px) it is a drawer: closed by default, opened from the header or the rail.
+ */
 export function SessionSidebar() {
   const { selectedId, select } = useSelection();
+  const { list, tool, setTool, compact, drawerOpen, openDrawer, closeDrawer, openHidden } = useSidebar();
+  const toast = useToast();
   const [input, setInput] = useState('');
   const query = useDebounced(input.trim(), 180);
-  const [tool, setTool] = useState<AITool | ''>('');
   const [collapsed, toggleGroup] = useCollapsedGroups();
-  const [hiddenOpen, setHiddenOpen] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const anchor = useRef<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
   const autoSelected = useRef(false);
 
-  const list = useSessions({ tool });
-  const search = useSearch({ q: query, tool, limit: 100 });
   const sessions = list.data?.sessions ?? null;
   const known = useMemo(() => new Map((sessions ?? []).map((s) => [s.id, s])), [sessions]);
+
+  // Search pages: the first page comes from useSearch, Load more appends pages for the same query and agent.
+  const search = useSearch({ q: query, tool, limit: PAGE });
+  const searchKey = `${query}\u0000${tool}`;
+  const [paged, setPaged] = useState<{ key: string; hits: SearchHitDTO[] } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const allHits = [...(search.data?.hits ?? []), ...(paged?.key === searchKey ? paged.hits : [])];
+  const matchTotal = Math.max(search.data?.total ?? 0, allHits.length);
 
   const sections: Section[] = useMemo(
     () => (sessions ? groupSessions(sessions).map(([name, items]) => ({ name, items: items.map(toRow) })) : []),
     [sessions],
   );
-  const hits = query && search.data ? search.data.hits.map((hit) => hitRow(hit, known, query)) : null;
+  const hits = query && search.data ? allHits.map((hit) => hitRow(hit, known, query)) : null;
   const visibleIds = hits
     ? hits.map((row) => row.id)
     : sections.filter((s) => !collapsed.has(s.name)).flatMap((s) => s.items.map((row) => row.id));
@@ -78,6 +93,20 @@ export function SessionSidebar() {
   const waiting = query ? !search.data && search.loading : !sessions && list.loading;
   const showSkeleton = useDelayedFlag(waiting, 250);
   const error = query ? (search.data ? null : search.error) : sessions ? null : list.error;
+
+  const loadMore = async () => {
+    if (!query || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await request<SearchResponseDTO>(readPaths.search({ q: query, tool, limit: PAGE, offset: allHits.length }));
+      // A stale response carries the old key, so it never shows up for a newer query.
+      setPaged((prev) => ({ key: searchKey, hits: [...(prev?.key === searchKey ? prev.hits : []), ...res.hits] }));
+    } catch {
+      toast('Could not load more results', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   // Hidden or deleted sessions leave the selection; an emptied multi-select closes.
   const removed = (ids: string[]) => {
@@ -98,6 +127,11 @@ export function SessionSidebar() {
     if (selectedId || !first || window.innerWidth <= 860 || !ON_SESSIONS_VIEW.test(window.location.hash)) return;
     select(first.id, { replace: true });
   }, [sessions, selectedId, select]);
+
+  // The drawer moves focus to search when it opens (legacy parity).
+  useEffect(() => {
+    if (compact && drawerOpen) searchRef.current?.focus();
+  }, [compact, drawerOpen]);
 
   const toggleRow = (id: string, shift: boolean) => {
     setChecked((prev) => {
@@ -128,9 +162,15 @@ export function SessionSidebar() {
   };
   const allVisibleChecked = visibleIds.length > 0 && visibleIds.every((id) => checked.has(id));
 
+  // Picking a session on a phone closes the drawer, as in the legacy UI.
+  const pick = (id: string) => {
+    select(id);
+    if (compact) closeDrawer();
+  };
+
   const openRow = (id: string, event: MouseEvent) => {
     if (bulk) toggleRow(id, event.shiftKey);
-    else select(id);
+    else pick(id);
   };
 
   const clearSearch = () => {
@@ -144,49 +184,81 @@ export function SessionSidebar() {
     const next = index === -1 ? (step === 1 ? 0 : visibleIds.length - 1) : (index + step + visibleIds.length) % visibleIds.length;
     const id = visibleIds[next];
     if (!id) return;
-    select(id);
+    pick(id);
     document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   };
 
-  // Keyboard: / and Cmd/Ctrl+K focus search, arrows move through rows, Cmd+A selects all (legacy parity).
+  // Tab stays inside the open drawer (legacy parity: focus wraps from last to first and back).
+  const trapTab = (event: KeyboardEvent) => {
+    const aside = asideRef.current;
+    if (!aside) return;
+    const items = Array.from(aside.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const outside = !aside.contains(active);
+    if (event.shiftKey ? active === first || outside : active === last || outside) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+
+  // Keyboard: / and Cmd/Ctrl+K focus search (opening the drawer first on phones), arrows move through rows,
+  // Cmd+A selects all (legacy parity). Escape closes the drawer when there is nothing else for it to do.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (event.key === 'Tab' && compact && drawerOpen) {
+        trapTab(event);
+        return;
+      }
       const target = event.target as HTMLElement | null;
       const inField = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       const key = event.key.toLowerCase();
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && key === 'k') {
+      const focusSearch = (selectText: boolean) => {
         event.preventDefault();
+        if (compact && !drawerOpen) {
+          openDrawer();
+          return;
+        }
         searchRef.current?.focus();
-        searchRef.current?.select();
+        if (selectText) searchRef.current?.select();
+      };
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && key === 'k') {
+        focusSearch(true);
         return;
       }
       if (inField) {
         if (event.key === 'Escape' && target === searchRef.current) {
           if (input) setInput('');
+          else if (compact && drawerOpen) closeDrawer();
           else searchRef.current?.blur();
         }
         return;
       }
       if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault();
-        searchRef.current?.focus();
+        focusSearch(false);
       } else if ((event.metaKey || event.ctrlKey) && key === 'a' && visibleIds.length > 0) {
         event.preventDefault();
         enterBulk(visibleIds);
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         moveSelection(event.key === 'ArrowDown' ? 1 : -1);
-      } else if (event.key === 'Escape' && bulk) {
-        exitBulk();
+      } else if (event.key === 'Escape') {
+        if (compact && drawerOpen) closeDrawer();
+        else if (bulk) exitBulk();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  const hitCount = hits?.length ?? 0;
   const countLabel = hits
-    ? `${hits.length} match${hits.length === 1 ? '' : 'es'}`
+    ? hitCount < matchTotal
+      ? `Showing ${hitCount} of ${matchTotal}`
+      : `${hitCount} search match${hitCount === 1 ? '' : 'es'}`
     : sessions
       ? `${sessions.length} session${sessions.length === 1 ? '' : 's'}`
       : '';
@@ -194,10 +266,19 @@ export function SessionSidebar() {
   const deletable = [...checked].filter((id) => known.get(id)?.canDelete !== false).length;
 
   return (
-    <aside id="session-sidebar" aria-label="Sessions" className="flex w-72 shrink-0 flex-col border-r border-hairline bg-surface">
+    <aside
+      ref={asideRef}
+      id="session-sidebar"
+      aria-label="Sessions"
+      inert={compact && !drawerOpen ? true : undefined}
+      className={`flex w-72 shrink-0 flex-col border-r border-hairline bg-surface max-[860px]:fixed max-[860px]:inset-y-0 max-[860px]:left-0 max-[860px]:z-[90] max-[860px]:w-[min(320px,86vw)] max-[860px]:shadow-popover max-[860px]:transition-transform max-[860px]:duration-base max-[860px]:ease-openbot ${drawerOpen ? 'max-[860px]:translate-x-0' : 'max-[860px]:-translate-x-full'}`}
+    >
       <header className="flex flex-col gap-3 px-3 pb-3 pt-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-14 font-semibold">Sessions</h2>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h2 className="text-14 font-semibold">Sessions</h2>
+            <LiveIndicator />
+          </div>
           <div className="flex items-center gap-1">
             <IconButton
               size="sm"
@@ -239,6 +320,13 @@ export function SessionSidebar() {
           onHide={(id) => void actions.hide([id])}
           onDelete={(id) => actions.askDelete([id])}
         />
+        {hits && hitCount < matchTotal && (
+          <div className="flex justify-center pt-2">
+            <Button size="sm" onClick={() => void loadMore()} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </Button>
+          </div>
+        )}
       </div>
 
       {bulk ? (
@@ -257,7 +345,7 @@ export function SessionSidebar() {
           <span className="tabular-nums">{countLabel}</span>
           <button
             type="button"
-            onClick={() => setHiddenOpen(true)}
+            onClick={openHidden}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 hover:bg-active hover:text-primary"
           >
             <HiddenGlyph />
@@ -266,7 +354,6 @@ export function SessionSidebar() {
         </footer>
       )}
       {actions.dialog}
-      <HiddenDialog open={hiddenOpen} onClose={() => setHiddenOpen(false)} onChanged={() => list.reload()} />
     </aside>
   );
 }

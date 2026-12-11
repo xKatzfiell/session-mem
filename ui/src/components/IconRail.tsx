@@ -1,4 +1,5 @@
 import { useHiddenSessions } from '../api';
+import { useSidebar } from '../app/sidebarContext';
 import type { View } from '../app/useView';
 import { QuotaRings } from '../rail/QuotaRings';
 import { IconButton } from './ui';
@@ -19,6 +20,7 @@ const current = (active: boolean) => (active ? 'bg-active text-primary' : undefi
  */
 export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconRailProps) {
   const hiddenCount = useHiddenSessions().data?.total ?? 0;
+  const { compact, openHidden } = useSidebar();
   const toggleLabel = sidebarHidden ? 'Show sessions (Cmd+B)' : 'Hide sessions (Cmd+B)';
   const hiddenLabel = hiddenCount > 0 ? `Hidden sessions (${hiddenCount})` : 'Hidden sessions';
 
@@ -27,9 +29,12 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
       <div aria-hidden="true" className="mb-2 flex size-8 items-center justify-center rounded-md bg-canvas text-11 font-bold text-accent">
         SM
       </div>
-      <IconButton label={toggleLabel} aria-expanded={!sidebarHidden} aria-controls="session-sidebar" onClick={onToggleSidebar}>
-        <IconSidebar />
-      </IconButton>
+      {/* On phones the sidebar is a drawer; the Sessions button below opens it. */}
+      {!compact && (
+        <IconButton label={toggleLabel} aria-expanded={!sidebarHidden} aria-controls="session-sidebar" onClick={onToggleSidebar}>
+          <IconSidebar />
+        </IconButton>
+      )}
       <div className="mt-2 flex flex-col items-center gap-2">
         <IconButton label="Sessions" aria-current={view === 'sessions' ? 'page' : undefined} className={current(view === 'sessions')} onClick={() => onView('sessions')}>
           <IconSessions />
@@ -41,8 +46,7 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
       <div className="min-h-0 flex-1" aria-hidden="true" />
       <QuotaRings onOpenUsage={() => onView('usage')} />
       <span className="relative inline-flex">
-        {/* Hidden-sessions list is not ported yet; the count is what this button shows for now. */}
-        <IconButton label={hiddenLabel} disabled>
+        <IconButton label={hiddenLabel} onClick={openHidden}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M2 2l12 12" />
             <path d="M6.6 6.6A2 2 0 0 0 9.4 9.4" />

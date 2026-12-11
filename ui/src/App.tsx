@@ -1,30 +1,64 @@
+import { useEffect } from 'react';
 import { SelectionProvider } from './app/selection';
+import { SidebarProvider, useSidebar } from './app/sidebarContext';
 import { useSidebarHidden } from './app/useSidebarHidden';
-import { useView } from './app/useView';
+import { useView, type View } from './app/useView';
 import { VIEW_BODY } from './app/views';
 import { IconRail } from './components/IconRail';
 import { SessionSidebar } from './components/SessionSidebar';
+import { TokenDialog } from './components/TokenDialog';
 import { ToastProvider } from './components/ui';
 import { useThemeSync } from './theme';
 
-/** rail | sidebar | main. The sidebar is optional (Cmd+B); the view decides what main shows. */
+/** rail | sidebar | main. The sidebar is optional (Cmd+B) and a drawer on phones; the view decides what main shows. */
 export function App() {
-  const [view, setView] = useView();
-  const [sidebarHidden, toggleSidebar] = useSidebarHidden();
-  useThemeSync();
-  const Body = VIEW_BODY[view];
-
   return (
     <ToastProvider>
       <SelectionProvider>
-        <div className="flex h-dvh overflow-hidden bg-frame">
-          <IconRail view={view} onView={setView} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
-          {!sidebarHidden && <SessionSidebar />}
-          <main className="flex min-w-0 flex-1 flex-col bg-canvas">
-            <Body />
-          </main>
-        </div>
+        <SidebarProvider>
+          <Shell />
+        </SidebarProvider>
       </SelectionProvider>
+      <TokenDialog />
     </ToastProvider>
   );
 }
+
+function Shell() {
+  const [view, setView] = useView();
+  const [sidebarHidden, toggleSidebar] = useSidebarHidden();
+  const { compact, drawerOpen, openDrawer, closeDrawer } = useSidebar();
+  useThemeSync();
+  const Body = VIEW_BODY[view];
+
+  // Rail and other navigation: Sessions opens the drawer on phones, any other view closes it (legacy parity).
+  const go = (next: View) => {
+    if (next === 'sessions' && compact) openDrawer();
+    else closeDrawer();
+    setView(next);
+  };
+
+  // Escape leaves Usage, Settings and Links for Sessions, as the legacy UI does. Dialogs handle their own Escape.
+  useEffect(() => {
+    if (view === 'sessions') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      go('sessions');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-frame">
+      <IconRail view={view} onView={go} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
+      {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer. */}
+      {(compact || !sidebarHidden) && <SessionSidebar />}
+      {compact && drawerOpen && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[80] bg-black/50" />}
+      <main className="flex min-w-0 flex-1 flex-col bg-canvas">
+        <Body />
+      </main>
+    </div>
+  );
+}
+

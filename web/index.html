@@ -4080,7 +4080,7 @@ button.group-header:hover {
     loadSessions();
   }
 
-  // Hover/focus card for a rail ring: header, agent row, then bars (quota) or muted info lines (local/activity)
+  // Hover/focus card for a rail ring: header, agent row, then bars (quota) or activity rows (local/activity)
   function quotaPopoverHtml(q) {
     const daily = q.dailyWindow || null;
     const weekly = q.weeklyWindow || null;
@@ -4088,10 +4088,10 @@ button.group-header:hover {
     const wSess = typeof q.weeklySessions === 'number' ? q.weeklySessions : 0;
     const rows = [];
     const notes = [];
-    if (q.kind === 'local') {
-      notes.push('Local runtime · Unlimited quota');
-      notes.push('Activity: ' + dSess + ' today · ' + wSess + ' this week');
-    } else if (q.kind === 'quota') {
+    // Activity row: label, two empty bar/pct cells, then the bold value in the last column
+    const actRow = (label, n) => '<span class="quota-pop-label">' + label + '</span><span></span><span></span>' +
+      '<span class="quota-pop-pct">' + n + ' session' + (n === 1 ? '' : 's') + '</span>';
+    if (q.kind === 'quota') {
       for (const [w, fallback] of [[daily, '5-hour'], [weekly, 'Weekly']]) {
         if (!w || typeof w.remainingPercent !== 'number') continue;
         const rem = Math.max(0, Math.min(100, w.remainingPercent));
@@ -4106,8 +4106,8 @@ button.group-header:hover {
       if (dSess > 0 || wSess > 0) notes.push('Sessions: ' + dSess + ' today · ' + wSess + ' this week');
       if (!q.available && q.hint) notes.push(q.hint);
     } else {
-      notes.push('24h: ' + dSess + ' session' + (dSess === 1 ? '' : 's') + ' · 7d: ' + wSess + ' session' + (wSess === 1 ? '' : 's'));
-      if (q.hint) notes.push(q.hint);
+      if (q.kind === 'local') notes.push('Local · no quota');
+      rows.push(actRow('Today', dSess), actRow('This week', wSess));
     }
     const ageMin = Math.floor((Date.now() - state.quotasAt) / 60000);
     const freshness = ageMin < 1 ? 'updated just now' : 'updated ' + ageMin + ' min ago';

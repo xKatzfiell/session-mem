@@ -31,6 +31,10 @@ interface SessionListProps {
   onPin: (id: string, pinned: boolean) => void;
   onHide: (id: string) => void;
   onDelete: (id: string) => void;
+  /** The row whose swipe actions are open, or null. */
+  swipeId: string | null;
+  /** Called with open=false to close the row (or with true to open it). */
+  onSwipe: (id: string, open: boolean) => void;
 }
 
 function Skeletons() {
@@ -51,6 +55,8 @@ export function SessionList(props: SessionListProps) {
     selected: !props.bulk && item.id === props.selectedId,
     bulk: props.bulk,
     checked: props.bulkSelected.has(item.id),
+    swipeOpen: !props.bulk && props.swipeId === item.id,
+    onSwipeChange: (open: boolean) => props.onSwipe(item.id, open),
     onOpen: (event: MouseEvent) => props.onOpen(item.id, event),
     onPin: () => props.onPin(item.id, !item.isPinned),
     onHide: () => props.onHide(item.id),

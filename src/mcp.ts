@@ -22,11 +22,10 @@ export const DEFAULT_MCP_MAX_CHARS = 16_000;
 export const HARD_MAX_MCP_CHARS = 48_000;
 
 export const SERVER_INSTRUCTIONS = [
-  'SessionMem gives read-only access to past conversations across installed AI coding agents (Claude, Codex, Antigravity, OpenBot, OpenCode, Qwen, Cursor, Copilot, Ollama, etc.).',
-  'Skip for simple standalone tasks. Minimize tool round-trips (aim for 1 call):',
-  '- Recent chat ("what did we just do in X?"): sessions_list(tool="<agent>", limit=1, preview_messages=4). Answer directly if preview suffices.',
-  '- Topic/decision lookup: sessions_search(query="...", limit=3, context_messages=1). Answer directly if context suffices.',
-  '- Only call sessions_read when deeper/truncated turns are needed (reserve mode="outline" for long or unclear sessions; use include_tools="errors" to check failed commands).',
+  'Read-only access to past local AI coding sessions. Skip for simple standalone tasks; aim for one call:',
+  '- Recent chat: sessions_list(tool, limit=1, preview_messages=4). Answer from the preview if enough.',
+  '- Topic: sessions_search(query, limit=3, context_messages=1). Answer from the context if enough.',
+  '- sessions_read only if still insufficient; mode="outline" for long or unclear sessions.',
 ].join('\n');
 
 // MARK: - Injected data
@@ -233,33 +232,31 @@ function encode(obj: Record<string, unknown>): string {
 const tools = [
   {
     name: 'sessions_list',
-    description: "List recent local AI coding sessions across installed agents (newest first). Pass preview_messages (e.g. 4) with limit=1 to answer 'what did we just talk about in X?' in a single call.",
+    description: 'Recent sessions, newest first.',
     inputSchema: {
       type: 'object',
       properties: {
         tool: {
           type: 'string',
-          description: 'Optional agent filter: claude, codex, gemini, openbot, copilot, opencode, qwen, ollama, cursor, pi, hermes, goose.',
+          description: 'Agent filter, e.g. claude.',
         },
         project: {
           type: 'string',
-          description: 'Optional case-insensitive substring filter on project/workspace path.',
         },
         pinned_only: {
           type: 'boolean',
-          description: 'Return only pinned sessions (default false).',
         },
         limit: {
           type: 'integer',
-          description: 'Max sessions to return (default 15, max 50).',
+          description: 'Max 50.',
         },
         preview_messages: {
           type: 'integer',
-          description: 'Optional: include the last N visible messages inline per session (default 0, max 6) to avoid a second sessions_read round-trip.',
+          description: 'Inline last N messages (max 6).',
         },
         preview_max_chars: {
           type: 'integer',
-          description: "Character budget per session's inline preview when preview_messages > 0 (default 2400, max 12000).",
+          description: 'Budget per session (max 12000).',
         },
       },
       additionalProperties: false,
@@ -267,33 +264,31 @@ const tools = [
   },
   {
     name: 'sessions_search',
-    description: 'Full-text search across titles, project folders, and cleaned transcripts of all local AI agent sessions. Pass context_messages (1 or 2) to include matched + neighboring turns inline and answer in a single call.',
+    description: 'Full-text search over titles, paths and transcripts.',
     inputSchema: {
       type: 'object',
       properties: {
         query: {
           type: 'string',
-          description: 'Keywords to search for (space-separated words all matched case-insensitively).',
+          description: 'All words must match.',
         },
         tool: {
           type: 'string',
-          description: 'Optional agent filter.',
         },
         project: {
           type: 'string',
-          description: 'Optional project/workspace path substring filter.',
         },
         limit: {
           type: 'integer',
-          description: 'Max matching sessions to return (default 8, max 25).',
+          description: 'Max 25.',
         },
         context_messages: {
           type: 'integer',
-          description: 'Optional: include matched message plus ±N neighboring turns inline per hit (default 0, max 2) to avoid an extra sessions_read call.',
+          description: 'Hit plus N neighbors inline (max 2).',
         },
         context_max_chars: {
           type: 'integer',
-          description: "Character budget per hit's inline context when context_messages > 0 (default 2000, max 10000).",
+          description: 'Budget per hit (max 10000).',
         },
       },
       required: ['query'],
@@ -302,47 +297,46 @@ const tools = [
   },
   {
     name: 'sessions_read',
-    description: 'Read deeper cleaned transcript turns from a session with pagination and a safe character budget (hard ceiling 48000 chars / ~12K tokens). Only needed when sessions_list(preview_messages) or sessions_search(context_messages) isn\'t enough; reserve mode="outline" for long/unclear sessions.',
+    description: 'Read one session when previews fall short.',
     inputSchema: {
       type: 'object',
       properties: {
         session_id: {
           type: 'string',
-          description: 'Composite session id from sessions_list/sessions_search, raw sessionId, or unique prefix (>= 6 chars).',
+          description: 'Composite id, raw id, or 6+ char prefix.',
         },
         mode: {
           type: 'string',
           enum: ['tail', 'head', 'around', 'outline'],
-          description: 'Window mode: tail (last N turns, default), head (from offset), around (centered on around_message), or outline (index, role, char/token size, and 80-char preview with no bodies).',
+          description: 'outline: index, size, preview; no bodies.',
         },
         around_message: {
           type: 'integer',
-          description: "0-based visible message index (from sessions_search #N or outline) to center the window around.",
+          description: 'From search #N or outline.',
         },
         offset: {
           type: 'integer',
-          description: '0-based starting visible message index when mode is head or outline (default 0 for head, most recent window for outline).',
+          description: 'Start index for head or outline.',
         },
         limit: {
           type: 'integer',
-          description: 'Max messages to return (default 12, max 50; for mode="outline": default 30, max 100).',
+          description: 'Max 50; outline max 100.',
         },
         max_chars: {
           type: 'integer',
-          description: 'Hard character budget across returned messages (defaults to user Settings, safe hard ceiling 48000 chars / ~12K tokens).',
+          description: 'Max 48000.',
         },
         per_message_max_chars: {
           type: 'integer',
-          description: 'Max characters per single message before truncating (0 = match total max_chars budget, still bounded by 48000 safe ceiling; defaults to user Settings).',
+          description: '0 = whole budget.',
         },
         include_injected: {
           type: 'boolean',
-          description: 'Include stripped system/XML wrapper blocks (default false).',
         },
         include_tools: {
           type: 'string',
           enum: ['none', 'errors', 'summary'],
-          description: 'On-demand tool call evidence (Claude, Codex, Antigravity, OpenBot): none (default, 0 extra tokens), errors (failed commands & tool errors only), or summary (all tool calls with compact outputs).',
+          description: 'errors (failures) or summary (all calls).',
         },
       },
       required: ['session_id'],

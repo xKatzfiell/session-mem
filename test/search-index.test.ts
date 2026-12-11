@@ -1,0 +1,247 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { EMPTY_MCP_TITLES, DEFAULT_MCP_MAX_CHARS, DEFAULT_MCP_PER_MESSAGE_MAX_CHARS, McpServer, type McpDeps } from '../src/mcp.ts';
+import { makeSession } from '../src/session-helpers.ts';
+import type { Message, Session } from '../src/models.ts';
+import { SearchIndex, indexRanks, searchIndexPath, searchKey, type SearchRanks } from '../src/search-index.ts';
+
+const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKE0123456789';
+
+function msg(id: number, role: string, text: string, isInjected = false): Message {
+  return { id, role, text, isInjected };
+}
+
+/** A session backed by a real file, so the index sees a real mtime and size. */
+function fileSession(dir: string, name: string, messages: Message[], cwd = '/work/alpha', modified = new Date('2026-12-10T10:00:00Z')): Session {
+  const path = join(dir, `${name}.jsonl`);
+  writeFileSync(path, messages.map((m) => m.text).join('\n'));
+  // A fixed native title keeps body words out of the title (the title is indexed too).
+  return makeSession({ tool: 'claude', sessionId: name, path, cwd, messages, modified, nativeTitle: 'Fixture title' });
+}
+
+/** Runs `fn` with a fresh temp dir and an index inside it. */
+function withIndex(fn: (index: SearchIndex, dir: string) => void): void {
+  const dir = mkdtempSync(join(tmpdir(), 'search-index-'));
+  const index = new SearchIndex(join(dir, 'search-v1.sqlite'));
+  try {
+    fn(index, dir);
+  } finally {
+    index.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const titleOf = (s: Session): string => s.title;
+
+test('indexes visible text and the title, and skips injected text', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'deploy the kubernetes cluster'), msg(1, 'user', 'SYSTEMONLY_TOKEN', true)]);
+    index.sync([a], titleOf);
+    assert.deepEqual([...(index.query(['kubernetes']) ?? new Map()).keys()], [searchKey(a)]);
+    assert.equal(index.query(['systemonly_token'])?.size, 0);
+  });
+});
+
+test('sessions that share a composite id (different files) are indexed separately', () => {
+  withIndex((index, dir) => {
+    const first = fileSession(dir, 'first', [msg(0, 'user', 'firstfile marker')], '/work/one');
+    const second = { ...fileSession(dir, 'second', [msg(0, 'user', 'secondfile marker')], '/work/two'), id: first.id, sessionId: first.sessionId };
+    index.sync([first, second], titleOf);
+    assert.equal(index.query(['firstfile'])?.size, 1);
+    assert.equal(index.query(['secondfile'])?.size, 1, 'the second file is not dropped');
+  });
+});
+
+test('query is undefined before any sync and for terms without letters or digits', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'hello world')]);
+    assert.equal(index.query(['hello']), undefined);
+    index.sync([a], titleOf);
+    assert.equal(index.query(['--']), undefined);
+    assert.equal(index.query(['*']), undefined);
+    assert.equal(index.query(['hello'])?.size, 1);
+  });
+});
+
+test('incremental sync re-indexes only sessions whose file stamp or title changed', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'original alphatext')]);
+    const b = fileSession(dir, 'b', [msg(0, 'user', 'original betatext')]);
+    index.sync([a, b], titleOf);
+
+    // Same file stamp: the new in-memory text is not written, so the index keeps the old text.
+    const aEdited = { ...a, messages: [msg(0, 'user', 'changed gammatext')] };
+    index.sync([aEdited, b], titleOf);
+    assert.equal(index.query(['gammatext'])?.size, 0);
+    assert.equal(index.query(['alphatext'])?.size, 1);
+
+    // A new mtime on the file re-indexes the session.
+    const path = join(dir, 'a.jsonl');
+    utimesSync(path, new Date(), new Date(Date.now() + 5_000));
+    index.sync([aEdited, b], titleOf);
+    assert.equal(index.query(['gammatext'])?.size, 1);
+    assert.equal(index.query(['alphatext'])?.size, 0);
+
+    // A changed title re-indexes too (titles are indexed).
+    index.sync([aEdited, b], (s) => (s.id === a.id ? 'Renamed session' : s.title));
+    assert.equal(index.query(['renamed'])?.size, 1);
+  });
+});
+
+test('sessions that disappeared are deleted from the index', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'keepme zebra')]);
+    const b = fileSession(dir, 'b', [msg(0, 'user', 'dropme zebra')]);
+    index.sync([a, b], titleOf);
+    assert.equal(index.query(['zebra'])?.size, 2);
+    index.sync([a], titleOf);
+    assert.deepEqual([...(index.query(['zebra']) ?? new Map()).keys()], [searchKey(a)]);
+    assert.equal(index.query(['dropme'])?.size, 0);
+  });
+});
+
+test('bm25 ranks the session with more occurrences first', () => {
+  withIndex((index, dir) => {
+    const filler = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod';
+    const many = fileSession(dir, 'many', [msg(0, 'user', `zebra zebra zebra zebra ${filler}`)]);
+    const once = fileSession(dir, 'once', [msg(0, 'user', `zebra ${filler} ${filler}`)]);
+    index.sync([once, many], titleOf);
+    const ranks = index.query(['zebra']) as SearchRanks;
+    assert.ok((ranks.get(searchKey(many)) ?? 0) > (ranks.get(searchKey(once)) ?? 0), 'higher score for more occurrences');
+  });
+});
+
+test('user input is quoted: " * NEAR - are plain characters, and terms are not prefixes', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'the NEAR field has a "quoted" word and foobar')]);
+    index.sync([a], titleOf);
+    assert.equal(index.query(['NEAR'])?.size, 1, 'NEAR is a plain word');
+    assert.equal(index.query(['"quoted"'])?.size, 1, 'quotes are stripped by the tokenizer');
+    assert.equal(index.query(['foo*'])?.size, 1, 'a * is stripped by the tokenizer, so foo* is the term foo');
+    assert.equal(index.query(['fo'])?.size, 1, 'a term matches as a prefix, like the old substring scan');
+    assert.equal(index.query(['obar'])?.size, 0, 'not a suffix or mid-word match');
+    assert.equal(index.query(['-foobar'])?.size, 1, 'a leading - does not exclude');
+    assert.equal(index.query(['quoted', 'a"b'])?.size, 0, 'a " inside a term does not break the query');
+    assert.doesNotThrow(() => index.query(['NEAR(foo bar)', '^x', 'a"b""c']));
+  });
+});
+
+test('a secret or <private> block is never written to the index file', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [
+      msg(0, 'user', `use this key ${FAKE_KEY} for the api`),
+      msg(1, 'assistant', 'before <private>PRIVATE_NOTE_XYZ</private> after visible'),
+    ]);
+    index.sync([a], titleOf);
+    index.close();
+    const dbPath = join(dir, 'search-v1.sqlite');
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        const bytes = readFileSync(dbPath + suffix);
+        assert.equal(bytes.includes(FAKE_KEY), false, `key in ${dbPath + suffix}`);
+        assert.equal(bytes.includes('PRIVATE_NOTE_XYZ'), false, `private block in ${dbPath + suffix}`);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    }
+    // Reopen to check the visible marker is still searchable while the secret is not.
+    const reopened = new SearchIndex(join(dir, 'search-v1.sqlite'));
+    try {
+      reopened.sync([a], titleOf);
+      assert.equal(reopened.query(['visible'])?.size, 1);
+      assert.equal(reopened.query(['FAKEFAKEFAKEFAKEFAKEFAKE0123456789'])?.size, 0);
+      assert.equal(reopened.query(['PRIVATE_NOTE_XYZ'])?.size, 0);
+    } finally {
+      reopened.close();
+    }
+  });
+});
+
+test('the index file and its sidecars are owner-only (0600)', { skip: process.platform === 'win32' }, () => {
+  withIndex((index, dir) => {
+    index.sync([fileSession(dir, 'a', [msg(0, 'user', 'modecheck')])], titleOf);
+    const mode = (path: string): number => statSync(path).mode & 0o777;
+    assert.equal(mode(join(dir, 'search-v1.sqlite')), 0o600);
+    for (const suffix of ['-wal', '-shm']) {
+      try {
+        assert.equal(mode(join(dir, `search-v1.sqlite${suffix}`)), 0o600);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    }
+  });
+});
+
+test('a corrupt index file is dropped and rebuilt', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'search-index-corrupt-'));
+  try {
+    const path = join(dir, 'search-v1.sqlite');
+    writeFileSync(path, 'this is not a sqlite database at all '.repeat(200));
+    const index = new SearchIndex(path);
+    try {
+      const a = fileSession(dir, 'a', [msg(0, 'user', 'rebuilt marker')]);
+      index.sync([a], titleOf);
+      assert.equal(index.query(['rebuilt'])?.size, 1);
+    } finally {
+      index.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('indexRanks falls back (undefined) when the index throws', () => {
+  const throwing = { query: (): SearchRanks | undefined => { throw new Error('boom'); } };
+  assert.equal(indexRanks(throwing, ['anything']), undefined);
+  assert.equal(indexRanks(undefined, ['anything']), undefined);
+});
+
+test('MCP sessions_search gives the same result with a throwing index as without one', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'search-index-mcp-'));
+  try {
+    const sessions = [
+      fileSession(dir, 'one', [msg(0, 'user', 'immutable sqlite fallback notes')], '/work/alpha', new Date('2026-12-10T10:00:00Z')),
+      fileSession(dir, 'two', [msg(0, 'user', 'immutable fallback again')], '/work/beta', new Date('2026-12-11T10:00:00Z')),
+      fileSession(dir, 'three', [msg(0, 'user', 'nothing relevant here')], '/work/gamma'),
+    ];
+    const baseDeps = (search?: McpDeps['search']): McpDeps => ({
+      homeDir: '/Users/dev',
+      loadSessions: async () => sessions,
+      loadTitles: async () => EMPTY_MCP_TITLES,
+      preferences: async () => ({
+        disabledTools: new Set(),
+        hideOpenBotDuplicates: true,
+        mcpPerMessageMaxChars: DEFAULT_MCP_PER_MESSAGE_MAX_CHARS,
+        mcpMaxChars: DEFAULT_MCP_MAX_CHARS,
+      }),
+      search,
+    });
+    const call = async (server: McpServer, query: string): Promise<string> => {
+      const raw = await server.handleRawLine(JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_search', arguments: { query } },
+      }));
+      return (JSON.parse(raw ?? '{}') as { result: { content: Array<{ text: string }> } }).result.content[0].text;
+    };
+    const indexed = new SearchIndex(join(dir, 'search-v1.sqlite'));
+    const throwing = { sync: (): void => { throw new Error('boom'); }, query: (): SearchRanks | undefined => { throw new Error('boom'); } };
+    try {
+      for (const query of ['immutable fallback', 'nothing', 'missingword']) {
+        const memory = await call(new McpServer(baseDeps()), query);
+        assert.equal(await call(new McpServer(baseDeps(indexed)), query), memory, `indexed: ${query}`);
+        assert.equal(await call(new McpServer(baseDeps(throwing)), query), memory, `throwing: ${query}`);
+      }
+    } finally {
+      indexed.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('searchIndexPath lives in the support dir as search-v1.sqlite', () => {
+  const path = searchIndexPath({ platform: 'linux', homeDir: '/home/dev', env: {} });
+  assert.ok(path.endsWith('/sessionmem/search-v1.sqlite'), path);
+});

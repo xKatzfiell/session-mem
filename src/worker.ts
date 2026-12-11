@@ -1,0 +1,1280 @@
+// Loopback-only HTTP/1.1 API + SSE + static web UI on node:http.
+// Every route, status code, header and JSON shape is part of the contract.
+//
+// Security (never weaken): bind 127.0.0.1 only; Host and Origin checked on every request (403);
+// Bearer token on every /api/* route (query token only for /api/events); constant-time compare;
+// the API takes session IDs only, never paths or commands.
+//
+// Data comes in through WorkerDeps so the server runs against fakes in tests and against the real
+// readers/actions when the orchestrator wires them in (src/cli.ts).
+
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  AI_TOOLS,
+  AI_TOOL_INFO,
+  DISTANT_PAST,
+  canDelete,
+  type AITool,
+  type ProviderQuota,
+  type ProviderUsageRow,
+  type Session,
+  type TelemetryDTO,
+  type UsageAnalyticsSnapshot,
+} from './models.ts';
+import { SessionWatcher } from './watcher.ts';
+import { isoSeconds } from './bootstrap.ts';
+import { currentPlatform, shortPath } from './platform.ts';
+import { isObject, stringifySorted } from './session-helpers.ts';
+import { redact } from './redact.ts';
+import { indexRanks, searchKey, type SessionSearch } from './search-index.ts';
+
+// MARK: - Dependencies (injected; implemented by the readers, titles, actions and quota modules)
+
+/** `TitleCacheSnapshot`/`MCPTitleSnapshot` as the worker needs it. */
+export interface WorkerTitles {
+  displayTitle(session: Session): string;
+  isPinned(compositeId: string): boolean;
+  /** Composite IDs (`tool:origin:sessionId`) hidden via titles.json. */
+  readonly hidden: ReadonlySet<string>;
+  /** Custom titles by composite ID. */
+  readonly custom: ReadonlyMap<string, string>;
+  /** Generated titles by composite ID. */
+  readonly generated: ReadonlyMap<string, string>;
+}
+
+export interface SessionSnapshot {
+  sessions: Session[];
+  titles: WorkerTitles;
+}
+
+export interface SessionCache {
+  /** Visible sessions only (hidden ones removed). `forceReload` drops the cache first. */
+  snapshot(forceReload: boolean): Promise<SessionSnapshot>;
+  /** Every session, including hidden ones. */
+  allSessionsSnapshot(forceReload: boolean): Promise<SessionSnapshot>;
+}
+
+export interface TitleStore {
+  /** `TitleCacheStore.setHidden`. Returns how many IDs changed. */
+  setHidden(hidden: boolean, sessionIds: string[]): number;
+  /** `TitleCacheStore.unhideAll`. Returns how many were restored. */
+  unhideAll(): number;
+  /** `TitleCacheStore.removeSessionStates`: drops custom title, pin and hidden state. */
+  removeSessionStates(sessionIds: string[]): void;
+}
+
+/** `WorkerActionExecutor`. Throws on failure (the worker answers 422 with the message). */
+export interface WorkerActions {
+  open(session: Session, displayTitle: string): { message: string } | Promise<{ message: string }>;
+  transfer(
+    session: Session,
+    target: AITool,
+  ): { message: string; clipboardMarkdown?: string } | Promise<{ message: string; clipboardMarkdown?: string }>;
+  /** `trashed` is true when the files went to the Trash (macOS). */
+  delete(session: Session): { message: string; trashed: boolean } | Promise<{ message: string; trashed: boolean }>;
+}
+
+export interface WorkerDeps {
+  cache: SessionCache;
+  titles: TitleStore;
+  actions: WorkerActions;
+  quotas: {
+    loadAll(sessions: Session[]): ProviderQuota[];
+    filterToTokenSpenders(quotas: ProviderQuota[], providers: ProviderUsageRow[]): ProviderQuota[];
+  };
+  usage: {
+    build(input: {
+      sessions: Session[];
+      quotas: ProviderQuota[];
+      days: number;
+      toolFilter: AITool | undefined;
+      now: Date;
+    }): UsageAnalyticsSnapshot;
+  };
+  /** `SessionTelemetryExtractor` mapped to the DTO. `null` when the session has no telemetry. */
+  telemetry(session: Session): TelemetryDTO | null;
+  resume: {
+    canResume(session: Session): boolean;
+    /** "Resume", "Open in ...", etc. */
+    label(session: Session): string;
+  };
+  /** Installed agents other than `source` that a session can be transferred to. */
+  transferTargets(source: AITool): AITool[];
+  /** FTS5 index for search; synced by the session cache reload. Omitted means the in-memory scan. */
+  search?: SessionSearch;
+}
+
+export interface WorkerConfig {
+  port: number;
+  token: string;
+  version: string;
+  /** Used to shorten paths to `~/...`. */
+  homeDir: string;
+  /** Folder with `index.html` and `icons/`. Defaults to the package's `web/` folder. */
+  webDir?: string;
+  /** Overrides the UI HTML (tests). */
+  webUIHtml?: string;
+  /** Paths whose changes push `sessions_changed` while a client is connected. */
+  watch: { roots: readonly string[]; files?: readonly string[] };
+  /** Quiet period before a change is broadcast. */
+  watchDebounceMs?: number;
+  /** SSE keepalive interval. */
+  heartbeatMs?: number;
+}
+
+// MARK: - Constants
+
+const MAX_HEADER_BYTES = 16_384;
+const MAX_BODY_BYTES = 65_536;
+const USAGE_CACHE_MS = 30_000;
+const DEFAULT_HEARTBEAT_MS = 45_000;
+const MAX_SSE_BUFFER_BYTES = 1_048_576;
+
+/** `SessionMemWebUI` CSP. The UI is a single file with inline script and style. */
+const UI_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+  + "img-src 'self' data:; connect-src 'self'; font-src 'none'; object-src 'none'; "
+  + "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+/** Icon names the UI requests that differ from the bundled file name. */
+const ICON_ALIASES: Readonly<Record<string, string>> = { gemini: 'antigravity' };
+
+// MARK: - Security primitives (WorkerSecurity)
+
+export function generateToken(): string {
+  return randomBytes(32).toString('hex');
+}
+
+/** Constant-time comparison for secrets. Empty strings never match. */
+export function constantTimeEquals(a: string, b: string): boolean {
+  if (a.length === 0 || b.length === 0) return false;
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+/** Host header must be exactly a loopback name on this port (DNS rebinding guard). */
+export function isValidHost(host: string | undefined, port: number): boolean {
+  const raw = host?.trim() ?? '';
+  if (raw === '') return false;
+  return new Set([`127.0.0.1:${port}`, `localhost:${port}`, '127.0.0.1', 'localhost']).has(raw.toLowerCase());
+}
+
+/** Origin is optional, but when present it must be the loopback UI origin (CSRF guard). */
+export function isValidOrigin(origin: string | undefined, port: number): boolean {
+  if (origin === undefined) return true;
+  const lower = origin.trim().toLowerCase();
+  if (lower === '') return false;
+  return new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]).has(lower);
+}
+
+export function extractBearerToken(authorization: string | undefined): string | undefined {
+  const raw = authorization?.trim() ?? '';
+  if (raw.length <= 7 || raw.slice(0, 7).toLowerCase() !== 'bearer ') return undefined;
+  const token = raw.slice(7).trim();
+  return token === '' ? undefined : token;
+}
+
+/**
+ * Token kept across restarts so a bookmarked URL keeps working. Reuses a valid 64-hex token, else
+ * writes a new one with mode 0600. Delete the file and restart `serve` to rotate it.
+ */
+export function persistentToken(file: string): string {
+  try {
+    const saved = readFileSync(file, 'utf8').trim();
+    if (/^[0-9a-fA-F]{64}$/.test(saved)) return saved;
+  } catch {
+    // Missing or unreadable: create a new one below.
+  }
+  const token = generateToken();
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    rmSync(file, { force: true });
+    writeFileSync(file, token, { mode: 0o600 });
+    if (process.platform !== 'win32') chmodSync(file, 0o600);
+  } catch {
+    // Write errors are ignored here: the token still works for this run.
+  }
+  return token;
+}
+
+// MARK: - HTTP helpers
+
+interface WorkerResponse {
+  status: number;
+  reason: string;
+  contentType: string;
+  headers: Record<string, string>;
+  body: Buffer;
+}
+
+/** `encodeJSONResponse`: sorted keys, slashes not escaped (JSON.stringify does not escape them). */
+function jsonBody(value: unknown): string {
+  return stringifySorted(value);
+}
+
+/** Masks secrets in every string of a payload (titles, previews, messages, snippets). Keys and numbers are kept. */
+function redactStrings(value: unknown): unknown {
+  if (typeof value === 'string') return redact(value);
+  if (Array.isArray(value)) return value.map(redactStrings);
+  if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactStrings(v)]));
+  return value;
+}
+
+function jsonResponse(status: number, reason: string, value: unknown, extra: Record<string, string> = {}): WorkerResponse {
+  return {
+    status,
+    reason,
+    contentType: 'application/json; charset=utf-8',
+    headers: { 'Cache-Control': 'no-store', ...extra },
+    body: Buffer.from(jsonBody(redactStrings(value)), 'utf8'),
+  };
+}
+
+function errorResponse(status: number, reason: string, message: string, extra: Record<string, string> = {}): WorkerResponse {
+  return jsonResponse(status, reason, { error: message }, extra);
+}
+
+const WWW_AUTHENTICATE = { 'WWW-Authenticate': 'Bearer realm="SessionMem"' };
+const METHOD_NOT_ALLOWED = (): WorkerResponse => errorResponse(405, 'Method Not Allowed', 'Method not allowed');
+
+/** `Int(String)`: optional sign and ASCII digits only. */
+function parseQueryInt(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || !/^[+-]?\d+$/.test(raw)) return fallback;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : fallback;
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** `splitTarget`: `+` is a space, then percent-decoding; the last duplicate key wins. */
+function splitTarget(rawTarget: string): { path: string; query: Map<string, string> } {
+  const query = new Map<string, string>();
+  const q = rawTarget.indexOf('?');
+  if (q < 0) return { path: rawTarget, query };
+  const decode = (value: string): string => safeDecode(value.replace(/\+/g, ' '));
+  for (const pair of rawTarget.slice(q + 1).split('&')) {
+    if (pair === '') continue;
+    const eq = pair.indexOf('=');
+    if (eq >= 0) {
+      query.set(decode(pair.slice(0, eq)), decode(pair.slice(eq + 1)));
+    } else {
+      query.set(decode(pair), '');
+    }
+  }
+  return { path: rawTarget.slice(0, q), query };
+}
+
+interface ParsedRequest {
+  method: string;
+  path: string;
+  query: Map<string, string>;
+  headers: IncomingMessage['headers'];
+  /** Number of Authorization headers as sent (Node keeps only one of duplicates). */
+  authorizationCount: number;
+  /** Host or Origin sent more than once: rejected. */
+  duplicateHostOrOrigin: boolean;
+  body: Buffer;
+}
+
+/** `WorkerHTTPParser` size limits. `null` means the body is too large (413). */
+function readBody(req: IncomingMessage): Promise<Buffer | null> {
+  const declared = Number(req.headers['content-length'] ?? 0);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    req.resume();
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    req.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        req.resume();
+        resolve(null);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function parseJSON(body: Buffer): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(body.toString('utf8')) as unknown };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** Decodes an optional key: absent or null is `undefined`, a wrong type is `invalid`. */
+function optionalString(obj: Record<string, unknown>, key: string): string | undefined | 'invalid' {
+  const value = obj[key];
+  if (value === undefined || value === null) return undefined;
+  return typeof value === 'string' ? value : 'invalid';
+}
+
+function optionalStringArray(obj: Record<string, unknown>, key: string): string[] | undefined | 'invalid' {
+  const value = obj[key];
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return 'invalid';
+  return value as string[];
+}
+
+// MARK: - Session helpers
+
+function epochSeconds(date: Date): number {
+  return date.getTime() === DISTANT_PAST.getTime() ? 0 : date.getTime() / 1000;
+}
+
+/** `formatISO8601`: "" for the distant past. */
+function modifiedIso(date: Date): string {
+  return date.getTime() === DISTANT_PAST.getTime() ? '' : isoSeconds(date);
+}
+
+function isAITool(value: string): value is AITool {
+  return (AI_TOOLS as readonly string[]).includes(value);
+}
+
+function toolName(tool: AITool): string {
+  return AI_TOOL_INFO[tool].displayName;
+}
+
+/** `extractSnippet`: collapses whitespace, centres a ~190 character window on the first hit. */
+function extractSnippet(text: string, terms: string[], maxLength: number): string {
+  const collapsed = [...text.split(/\s+/).filter((part) => part !== '').join(' ')];
+  if (collapsed.length <= maxLength) return collapsed.join('');
+  const lower = collapsed.join('').toLowerCase();
+  let firstHit: number | undefined;
+  for (const term of terms) {
+    const at = lower.indexOf(term);
+    if (at < 0) continue;
+    const codePointIndex = [...lower.slice(0, at)].length;
+    firstHit = firstHit === undefined ? codePointIndex : Math.min(firstHit, codePointIndex);
+  }
+  if (firstHit === undefined) return `${collapsed.slice(0, maxLength).join('')}…`;
+  const startOffset = Math.max(0, firstHit - 50);
+  const endOffset = Math.min(collapsed.length, startOffset + maxLength);
+  const prefix = startOffset > 0 ? '…' : '';
+  const suffix = endOffset < collapsed.length ? '…' : '';
+  return `${prefix}${collapsed.slice(startOffset, endOffset).join('')}${suffix}`;
+}
+
+function splitTerms(raw: string): string[] {
+  return raw.split(/\s+/).map((term) => term.toLowerCase()).filter((term) => term !== '');
+}
+
+/** `sessionMatchesTerms`: every term must match title/folder/id or a visible message. */
+function sessionMatchesTerms(session: Session, displayTitle: string, terms: string[]): boolean {
+  const titleLower = displayTitle.toLowerCase();
+  const cwdLower = session.cwd.toLowerCase();
+  const idLower = session.sessionId.toLowerCase();
+  const matched = new Set<string>();
+  for (const term of terms) {
+    if (titleLower.includes(term) || cwdLower.includes(term) || idLower.includes(term)) matched.add(term);
+  }
+  if (matched.size === terms.length) return true;
+  for (const message of session.messages) {
+    if (message.isInjected) continue;
+    const lower = message.text.toLowerCase();
+    for (const term of terms) {
+      if (!matched.has(term) && lower.includes(term)) matched.add(term);
+    }
+    if (matched.size === terms.length) return true;
+  }
+  return false;
+}
+
+/** `firstColonPart`: `id.split(separator: ":", maxSplits: 1).first`, empty pieces omitted. */
+function toolPrefix(id: string): string {
+  const colon = id.indexOf(':');
+  if (colon < 0) return id;
+  if (colon > 0) return id.slice(0, colon);
+  return id.slice(1);
+}
+
+/** Keeps the first session per composite ID (duplicate folders can repeat a session ID). */
+function firstById(sessions: Session[]): Map<string, Session> {
+  const byId = new Map<string, Session>();
+  for (const session of sessions) {
+    if (!byId.has(session.id)) byId.set(session.id, session);
+  }
+  return byId;
+}
+
+// MARK: - Server
+
+interface SSEClient {
+  res: ServerResponse;
+}
+
+export class WorkerServer {
+  readonly token: string;
+  private readonly config: WorkerConfig;
+  private readonly deps: WorkerDeps;
+  private readonly webDir: string;
+  private readonly iconCache = new Map<string, Buffer | null>();
+  private html: string | undefined;
+
+  private server: Server | undefined;
+  private port = 0;
+  private running = false;
+
+  private readonly clients = new Map<number, SSEClient>();
+  private nextClientId = 1;
+  private heartbeat: ReturnType<typeof setInterval> | undefined;
+  private readonly watcher: SessionWatcher;
+
+  private needsReload = false;
+  private usageKey: string | undefined;
+  private usageAt = 0;
+  private usage: UsageAnalyticsSnapshot | undefined;
+
+  constructor(config: WorkerConfig, deps: WorkerDeps) {
+    this.config = config;
+    this.deps = deps;
+    this.token = config.token;
+    this.webDir = config.webDir ?? fileURLToPath(new URL('../web/', import.meta.url));
+    this.watcher = new SessionWatcher({
+      roots: config.watch.roots,
+      files: config.watch.files,
+      debounceMs: config.watchDebounceMs,
+      onChange: () => this.notifySessionsChanged(),
+    });
+  }
+
+  /** Bound port (the requested one, or the ephemeral one when 0 was requested). */
+  get boundPort(): number {
+    return this.port;
+  }
+
+  get isRunning(): boolean {
+    return this.running;
+  }
+
+  /** True while at least one SSE client is connected. Nothing is watched or sent otherwise. */
+  get hasClients(): boolean {
+    return this.clients.size > 0;
+  }
+
+  get baseURL(): string {
+    return `http://127.0.0.1:${this.port}`;
+  }
+
+  get authenticatedURL(): string {
+    return `http://127.0.0.1:${this.port}/?token=${this.token}`;
+  }
+
+  /** Binds strictly to 127.0.0.1. Rejects if the port is taken. */
+  start(): Promise<void> {
+    if (this.running) return Promise.reject(new Error('WorkerServer is already running.'));
+    const server = createServer({ maxHeaderSize: MAX_HEADER_BYTES, headersTimeout: 5_000, requestTimeout: 10_000 }, (req, res) => {
+      void this.handleConnection(req, res);
+    });
+    return new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen({ host: '127.0.0.1', port: this.config.port, exclusive: true }, () => {
+        server.off('error', reject);
+        this.server = server;
+        this.port = (server.address() as AddressInfo).port;
+        this.running = true;
+        this.needsReload = false;
+        resolve();
+      });
+    });
+  }
+
+  /** Ends SSE streams, stops the watcher and the heartbeat, and closes the listener. */
+  stop(): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    this.running = false;
+    this.watcher.stop();
+    this.stopHeartbeat();
+    for (const client of this.clients.values()) client.res.end();
+    this.clients.clear();
+    const server = this.server;
+    this.server = undefined;
+    return new Promise((resolve) => {
+      if (!server) return resolve();
+      server.close(() => resolve());
+      server.closeAllConnections();
+    });
+  }
+
+  /** Marks cached data stale and pushes `sessions_changed` to every SSE client. */
+  notifySessionsChanged(): void {
+    this.needsReload = true;
+    this.usage = undefined;
+    this.usageKey = undefined;
+    const frame = `event: sessions_changed\ndata: {"timestamp":${Math.floor(Date.now() / 1000)}}\n\n`;
+    this.broadcast(frame);
+  }
+
+  // MARK: Connection handling
+
+  private async handleConnection(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const rawHeaders = req.rawHeaders;
+    let hostCount = 0;
+    let originCount = 0;
+    let authorizationCount = 0;
+    for (let i = 0; i < rawHeaders.length; i += 2) {
+      const name = rawHeaders[i]!.toLowerCase();
+      if (name === 'host') hostCount++;
+      else if (name === 'origin') originCount++;
+      else if (name === 'authorization') authorizationCount++;
+    }
+
+    const body = await readBody(req).catch(() => undefined);
+    if (body === undefined) {
+      res.destroy();
+      return;
+    }
+    if (body === null) {
+      return this.send(res, errorResponse(413, 'Payload Too Large', 'Request body exceeds 64 KB limit'));
+    }
+
+    const { path, query } = splitTarget(req.url ?? '/');
+    const request: ParsedRequest = {
+      method: (req.method ?? 'GET').toUpperCase(),
+      path,
+      query,
+      headers: req.headers,
+      authorizationCount,
+      duplicateHostOrOrigin: hostCount > 1 || originCount > 1,
+      body,
+    };
+
+    // 1. Host and Origin on every request, before anything else.
+    if (request.duplicateHostOrOrigin || !isValidHost(req.headers.host, this.port)) {
+      return this.send(res, errorResponse(403, 'Forbidden', 'Forbidden: invalid Host header'));
+    }
+    if (!isValidOrigin(req.headers.origin, this.port)) {
+      return this.send(res, errorResponse(403, 'Forbidden', 'Forbidden: invalid Origin header'));
+    }
+
+    // 2. Live event stream: token via Bearer header or ?token=.
+    if (request.path === '/api/events') {
+      if (request.method !== 'GET') return this.send(res, METHOD_NOT_ALLOWED());
+      if (!this.isAuthorized(request, true)) {
+        return this.send(res, errorResponse(401, 'Unauthorized', 'Unauthorized', WWW_AUTHENTICATE));
+      }
+      return this.openSSE(res);
+    }
+
+    // 3. REST and static routes.
+    const response = await this.route(request).catch(() => errorResponse(500, 'Internal Server Error', 'Internal error'));
+    return this.send(res, response);
+  }
+
+  private send(res: ServerResponse, response: WorkerResponse): void {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.writeHead(response.status, response.reason, {
+      'Content-Type': response.contentType,
+      'Content-Length': String(response.body.length),
+      Connection: 'close',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': response.contentType.startsWith('text/html') ? UI_CSP : API_CSP,
+      ...response.headers,
+    });
+    res.end(response.body);
+  }
+
+  private openSSE(res: ServerResponse): void {
+    res.writeHead(200, 'OK', {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': API_CSP,
+    });
+    res.write(': connected\n\n');
+
+    const id = this.nextClientId++;
+    this.clients.set(id, { res });
+    res.on('close', () => this.removeClient(id));
+    if (this.clients.size === 1) this.onFirstClient();
+  }
+
+  private removeClient(id: number): void {
+    if (!this.clients.delete(id)) return;
+    if (this.clients.size === 0) this.onLastClient();
+  }
+
+  /** Watching and keepalives run only while a browser is connected. */
+  private onFirstClient(): void {
+    // Changes made while nobody listened were not seen: force a reload on the next read.
+    this.needsReload = true;
+    this.watcher.start();
+    this.heartbeat = setInterval(() => this.broadcast(': keepalive\n\n'), this.config.heartbeatMs ?? DEFAULT_HEARTBEAT_MS);
+    this.heartbeat.unref();
+  }
+
+  private onLastClient(): void {
+    this.watcher.stop();
+    this.stopHeartbeat();
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = undefined;
+  }
+
+  private broadcast(frame: string): void {
+    for (const [id, client] of [...this.clients]) {
+      if (client.res.destroyed || client.res.writableLength > MAX_SSE_BUFFER_BYTES) {
+        client.res.destroy();
+        this.removeClient(id);
+        continue;
+      }
+      client.res.write(frame);
+    }
+  }
+
+  private isAuthorized(request: ParsedRequest, allowQueryToken: boolean): boolean {
+    if (request.authorizationCount <= 1) {
+      const bearer = extractBearerToken(request.headers.authorization);
+      if (bearer !== undefined && constantTimeEquals(bearer, this.token)) return true;
+    }
+    if (allowQueryToken) {
+      const queryToken = request.query.get('token');
+      if (queryToken !== undefined && constantTimeEquals(queryToken, this.token)) return true;
+    }
+    return false;
+  }
+
+  // MARK: Routing
+
+  private async route(request: ParsedRequest): Promise<WorkerResponse> {
+    const { method, path } = request;
+
+    if (path === '/' || path === '/index.html') {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      return {
+        status: 200,
+        reason: 'OK',
+        contentType: 'text/html; charset=utf-8',
+        headers: { 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' },
+        body: Buffer.from(this.uiHtml(), 'utf8'),
+      };
+    }
+
+    if (path.startsWith('/icons/') && path.endsWith('.png')) {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      const png = this.iconBytes(path.slice('/icons/'.length, path.length - '.png'.length));
+      if (!png) return errorResponse(404, 'Not Found', 'Icon not found');
+      return {
+        status: 200,
+        reason: 'OK',
+        contentType: 'image/png',
+        headers: { 'Cache-Control': 'public, max-age=86400' },
+        body: png,
+      };
+    }
+
+    if (path === '/api/health') {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      return jsonResponse(200, 'OK', { ok: true, version: this.config.version, port: this.port });
+    }
+
+    if (path !== '/api' && !path.startsWith('/api/')) {
+      return errorResponse(404, 'Not Found', 'Not found');
+    }
+
+    if (!this.isAuthorized(request, false)) {
+      return errorResponse(401, 'Unauthorized', 'Unauthorized', WWW_AUTHENTICATE);
+    }
+
+    switch (path) {
+      case '/api/sessions':
+        return method === 'GET' ? this.handleListSessions(request) : METHOD_NOT_ALLOWED();
+      case '/api/search':
+        return method === 'GET' ? this.handleSearch(request) : METHOD_NOT_ALLOWED();
+      case '/api/open':
+        return method === 'POST' ? this.handleOpen(request) : METHOD_NOT_ALLOWED();
+      case '/api/transfer':
+        return method === 'POST' ? this.handleTransfer(request) : METHOD_NOT_ALLOWED();
+      case '/api/delete':
+        return method === 'POST' ? this.handleDelete(request) : METHOD_NOT_ALLOWED();
+      case '/api/hide':
+        return method === 'POST' ? this.handleHide(request) : METHOD_NOT_ALLOWED();
+      case '/api/hidden':
+        return method === 'GET' ? this.handleListHidden() : METHOD_NOT_ALLOWED();
+      case '/api/unhide':
+        return method === 'POST' ? this.handleUnhide(request) : METHOD_NOT_ALLOWED();
+      case '/api/quotas':
+        return method === 'GET' ? this.handleQuotas() : METHOD_NOT_ALLOWED();
+      case '/api/usage':
+        return method === 'GET' ? this.handleUsage(request) : METHOD_NOT_ALLOWED();
+      default:
+        break;
+    }
+
+    if (path.startsWith('/api/sessions/')) {
+      if (method !== 'GET') return METHOD_NOT_ALLOWED();
+      return this.handleGetSession(safeDecode(path.slice('/api/sessions/'.length)));
+    }
+
+    return errorResponse(404, 'Not Found', 'API endpoint not found');
+  }
+
+  private uiHtml(): string {
+    if (this.config.webUIHtml !== undefined) return this.config.webUIHtml;
+    this.html ??= readFileSync(join(this.webDir, 'index.html'), 'utf8');
+    return this.html;
+  }
+
+  /** Only `[A-Za-z0-9_-]` names are looked up, so a request cannot reach another file. */
+  private iconBytes(requested: string): Buffer | undefined {
+    if (!/^[A-Za-z0-9_-]+$/.test(requested)) return undefined;
+    // The UI asks for the gemini tool's icon by tool id; the bundled file is antigravity.png.
+    const name = Object.hasOwn(ICON_ALIASES, requested) ? ICON_ALIASES[requested] : requested;
+    if (!this.iconCache.has(name)) {
+      try {
+        this.iconCache.set(name, readFileSync(join(this.webDir, 'icons', `${name}.png`)));
+      } catch {
+        this.iconCache.set(name, null);
+      }
+    }
+    return this.iconCache.get(name) ?? undefined;
+  }
+
+  /** `loadSnapshot`: consumes the reload flag, so the flag applies to one read only. */
+  private loadSnapshot(): Promise<SessionSnapshot> {
+    const force = this.consumeNeedsReload();
+    return this.deps.cache.snapshot(force);
+  }
+
+  private consumeNeedsReload(): boolean {
+    const flag = this.needsReload;
+    this.needsReload = false;
+    return flag;
+  }
+
+  // MARK: Handlers
+
+  private async handleListSessions(request: ParsedRequest): Promise<WorkerResponse> {
+    const { sessions, titles } = await this.loadSnapshot();
+    const rawTool = (request.query.get('tool') ?? '').trim().toLowerCase();
+    const query = (request.query.get('q') ?? '').trim();
+    const limit = Math.min(Math.max(parseQueryInt(request.query.get('limit'), 100), 1), 500);
+    const terms = splitTerms(query);
+
+    // Tool counts reflect the query, before the tool chip filter.
+    const queryFiltered = terms.length === 0
+      ? sessions
+      : sessions.filter((s) => sessionMatchesTerms(s, titles.displayTitle(s), terms));
+
+    const counts = new Map<AITool, number>();
+    for (const s of queryFiltered) counts.set(s.tool, (counts.get(s.tool) ?? 0) + 1);
+    const tools = AI_TOOLS.filter((tool) => (counts.get(tool) ?? 0) > 0)
+      .map((tool) => ({ id: tool, name: toolName(tool), count: counts.get(tool) ?? 0 }));
+
+    let filtered: Session[];
+    if (rawTool === '') filtered = queryFiltered;
+    else if (isAITool(rawTool)) filtered = queryFiltered.filter((s) => s.tool === rawTool);
+    else filtered = [];
+
+    const sorted = [...filtered].sort((lhs, rhs) => {
+      const lPin = titles.isPinned(lhs.id);
+      const rPin = titles.isPinned(rhs.id);
+      if (lPin !== rPin) return lPin ? -1 : 1;
+      return rhs.modified.getTime() - lhs.modified.getTime();
+    });
+
+    const items = sorted.slice(0, limit).map((s) => ({
+      id: s.id,
+      sessionId: s.sessionId,
+      tool: s.tool,
+      toolName: toolName(s.tool),
+      origin: s.origin,
+      title: titles.displayTitle(s),
+      cwd: s.cwd,
+      cwdShort: shortPath(s.cwd, this.config.homeDir),
+      modified: epochSeconds(s.modified),
+      modifiedIso: modifiedIso(s.modified),
+      messageCount: s.visibleMessageCount,
+      canDelete: canDelete(s),
+      isPinned: titles.isPinned(s.id),
+      canResume: this.deps.resume.canResume(s),
+      transferTargets: this.transferTargetDTOs(s),
+    }));
+
+    // Windows removes session files permanently (actions.ts trashOrRemoveSession); the UI words Delete to match.
+    return jsonResponse(200, 'OK', {
+      sessions: items,
+      tools,
+      hiddenCount: titles.hidden.size,
+      deleteMovesToTrash: currentPlatform() !== 'windows',
+    });
+  }
+
+  private async handleSearch(request: ParsedRequest): Promise<WorkerResponse> {
+    const rawQuery = (request.query.get('q') ?? '').trim();
+    const rawTool = (request.query.get('tool') ?? '').trim().toLowerCase();
+    const limit = Math.min(Math.max(parseQueryInt(request.query.get('limit'), 25), 1), 100);
+    const offset = Math.max(parseQueryInt(request.query.get('offset'), 0), 0);
+    const terms = splitTerms(rawQuery);
+
+    if (terms.length === 0) return jsonResponse(200, 'OK', { query: rawQuery, hits: [], total: 0 });
+
+    let toolFilter: AITool | undefined;
+    if (rawTool !== '') {
+      if (!isAITool(rawTool)) return jsonResponse(200, 'OK', { query: rawQuery, hits: [], total: 0 });
+      toolFilter = rawTool;
+    }
+
+    const { sessions, titles } = await this.loadSnapshot();
+    // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
+    const ranks = indexRanks(this.deps.search, terms);
+    const pool = ranks === undefined ? sessions : sessions.filter((s) => ranks.has(searchKey(s)));
+
+    const scored: Array<{ score: number; modified: number; hit: Record<string, unknown> }> = [];
+    for (const s of pool) {
+      if (toolFilter !== undefined && s.tool !== toolFilter) continue;
+
+      const displayTitle = titles.displayTitle(s);
+      const visible = s.messages.filter((m) => !m.isInjected);
+      const titleLower = displayTitle.toLowerCase();
+      const cwdLower = s.cwd.toLowerCase();
+      const idLower = s.sessionId.toLowerCase();
+
+      // matchedTerms is a Set, but terms.length counts duplicates.
+      const matchedTerms = new Set<string>();
+      let score = 0;
+      for (const term of terms) {
+        if (titleLower.includes(term)) {
+          matchedTerms.add(term);
+          score += 6;
+        } else if (cwdLower.includes(term) || idLower.includes(term)) {
+          matchedTerms.add(term);
+          score += 3;
+        }
+      }
+
+      let bestMsgIndex: number | undefined;
+      let bestMsgScore = 0;
+      let bestMsgText = '';
+      visible.forEach((msg, idx) => {
+        const lower = msg.text.toLowerCase();
+        let msgHits = 0;
+        for (const term of terms) {
+          if (lower.includes(term)) {
+            matchedTerms.add(term);
+            msgHits++;
+          }
+        }
+        if (msgHits > bestMsgScore) {
+          bestMsgScore = msgHits;
+          bestMsgIndex = idx;
+          bestMsgText = redact(msg.text);
+        }
+      });
+
+      if (ranks !== undefined) {
+        score = ranks.get(searchKey(s)) ?? 0;
+      } else {
+        if (matchedTerms.size !== terms.length) continue;
+        score += bestMsgScore * 4;
+      }
+
+      const snippet = bestMsgIndex !== undefined
+        ? extractSnippet(bestMsgText, terms, 190)
+        : '(matched title/folder)';
+
+      scored.push({
+        score,
+        modified: s.modified.getTime(),
+        hit: {
+          id: s.id,
+          sessionId: s.sessionId,
+          tool: s.tool,
+          toolName: toolName(s.tool),
+          title: displayTitle,
+          cwdShort: shortPath(s.cwd, this.config.homeDir),
+          modifiedIso: modifiedIso(s.modified),
+          messageCount: s.visibleMessageCount,
+          matchedIndex: bestMsgIndex ?? null,
+          snippet,
+        },
+      });
+    }
+
+    scored.sort((lhs, rhs) => (lhs.score !== rhs.score ? rhs.score - lhs.score : rhs.modified - lhs.modified));
+    return jsonResponse(200, 'OK', {
+      query: rawQuery,
+      hits: scored.slice(offset, offset + limit).map((entry) => entry.hit),
+      total: scored.length,
+    });
+  }
+
+  private async handleGetSession(id: string): Promise<WorkerResponse> {
+    const notFound = errorResponse(404, 'Not Found', 'Session not found');
+    if (id === '') return notFound;
+    const { sessions, titles } = await this.loadSnapshot();
+    const session = sessions.find((s) => s.id === id);
+    if (!session) return notFound;
+
+    return jsonResponse(200, 'OK', {
+      session: {
+        id: session.id,
+        sessionId: session.sessionId,
+        tool: session.tool,
+        toolName: toolName(session.tool),
+        origin: session.origin,
+        title: titles.displayTitle(session),
+        cwd: session.cwd,
+        cwdShort: shortPath(session.cwd, this.config.homeDir),
+        modifiedIso: modifiedIso(session.modified),
+        canDelete: canDelete(session),
+        canResume: this.deps.resume.canResume(session),
+        resumeLabel: this.deps.resume.label(session),
+        transferTargets: this.transferTargetDTOs(session),
+        messages: session.messages,
+        telemetry: this.deps.telemetry(session),
+      },
+    });
+  }
+
+  private async handleOpen(request: ParsedRequest): Promise<WorkerResponse> {
+    // Strict: only `session` is read. Extra fields such as `command` are ignored.
+    const parsed = parseJSON(request.body);
+    const session = parsed.ok && isObject(parsed.value) ? optionalString(parsed.value, 'session') : 'invalid';
+    if (session === 'invalid' || session === undefined) {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>"}');
+    }
+    const sessionId = session.trim();
+    if (sessionId === '') return errorResponse(400, 'Bad Request', 'Missing session id');
+
+    const snapshot = await this.loadSnapshot();
+    const match = snapshot.sessions.find((s) => s.id === sessionId);
+    if (!match) return errorResponse(404, 'Not Found', 'Session not found');
+
+    try {
+      const result = await this.deps.actions.open(match, snapshot.titles.displayTitle(match));
+      return jsonResponse(200, 'OK', { ok: true, message: result.message });
+    } catch (error) {
+      return errorResponse(422, 'Unprocessable Entity', errorMessage(error));
+    }
+  }
+
+  private async handleTransfer(request: ParsedRequest): Promise<WorkerResponse> {
+    // Strict: only `session` and `target` are read.
+    const parsed = parseJSON(request.body);
+    const obj = parsed.ok && isObject(parsed.value) ? parsed.value : undefined;
+    const session = obj ? optionalString(obj, 'session') : 'invalid';
+    const target = obj ? optionalString(obj, 'target') : 'invalid';
+    if (session === 'invalid' || target === 'invalid' || session === undefined || target === undefined) {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>","target":"<tool>"}');
+    }
+    // Fixed allowlist for the target agent.
+    if (!isAITool(target)) return errorResponse(400, 'Bad Request', 'Invalid target agent');
+
+    const sessionId = session.trim();
+    if (sessionId === '') return errorResponse(400, 'Bad Request', 'Missing session id');
+
+    const snapshot = await this.loadSnapshot();
+    const match = snapshot.sessions.find((s) => s.id === sessionId);
+    if (!match) return errorResponse(404, 'Not Found', 'Session not found');
+    if (target === match.tool) {
+      return errorResponse(400, 'Bad Request', 'Target agent must differ from source session agent');
+    }
+
+    try {
+      const result = await this.deps.actions.transfer(match, target);
+      return jsonResponse(200, 'OK', {
+        ok: true,
+        message: result.message,
+        clipboardMarkdown: result.clipboardMarkdown ?? null,
+      });
+    } catch (error) {
+      return errorResponse(422, 'Unprocessable Entity', errorMessage(error));
+    }
+  }
+
+  private async handleDelete(request: ParsedRequest): Promise<WorkerResponse> {
+    // Strict: only session IDs. Path and command fields are ignored.
+    const requestedIds = parseIdPayload(request.body);
+    if (requestedIds === 'invalid') {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>"} or {"sessions":["<id>"]}');
+    }
+    if (requestedIds.length === 0) return errorResponse(400, 'Bad Request', 'Missing session id(s)');
+    if (requestedIds.length > 200) {
+      return errorResponse(400, 'Bad Request', 'Too many sessions in one delete request (max 200)');
+    }
+
+    const { sessions } = await this.loadSnapshot();
+    const byId = firstById(sessions);
+    const matched = requestedIds.map((id) => byId.get(id)).filter((s): s is Session => s !== undefined);
+    if (matched.length === 0) return errorResponse(404, 'Not Found', 'Session not found');
+
+    const single = matched[0];
+    if (requestedIds.length === 1 && single !== undefined && !canDelete(single)) {
+      return errorResponse(
+        409,
+        'Conflict',
+        `This ${toolName(single.tool)} session lives in a shared database and cannot be deleted. Hide it instead.`,
+      );
+    }
+
+    const deletedIds: string[] = [];
+    const skippedIds: string[] = [];
+    let usedTrash = false;
+    let lastError: string | undefined;
+    for (const session of matched) {
+      if (!canDelete(session)) {
+        skippedIds.push(session.id);
+        continue;
+      }
+      try {
+        const result = await this.deps.actions.delete(session);
+        deletedIds.push(session.id);
+        if (result.trashed) usedTrash = true;
+      } catch (error) {
+        skippedIds.push(session.id);
+        lastError = errorMessage(error);
+      }
+    }
+
+    if (deletedIds.length === 0) {
+      return errorResponse(422, 'Unprocessable Entity', lastError ?? 'None of the selected sessions can be deleted.');
+    }
+
+    this.deps.titles.removeSessionStates(deletedIds);
+    this.notifySessionsChanged();
+
+    const count = deletedIds.length;
+    const verb = usedTrash ? 'Moved' : 'Deleted';
+    const suffix = usedTrash ? ' to Trash' : '';
+    const skippedNote = skippedIds.length === 0 ? '' : ` (${skippedIds.length} shared/locked skipped)`;
+    return jsonResponse(200, 'OK', {
+      ok: true,
+      deleted: count,
+      deletedIds,
+      skippedIds,
+      trashed: usedTrash,
+      message: `${verb} ${count} session${count === 1 ? '' : 's'}${suffix}${skippedNote}`,
+    });
+  }
+
+  private async handleHide(request: ParsedRequest): Promise<WorkerResponse> {
+    const requestedIds = parseIdPayload(request.body);
+    if (requestedIds === 'invalid') {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"session":"<id>"} or {"sessions":["<id>"]}');
+    }
+    if (requestedIds.length === 0) return errorResponse(400, 'Bad Request', 'Missing session id(s)');
+    if (requestedIds.length > 500) {
+      return errorResponse(400, 'Bad Request', 'Too many sessions in one hide request (max 500)');
+    }
+
+    const { sessions } = await this.loadSnapshot();
+    const visibleIds = new Set(sessions.map((s) => s.id));
+    const matchedIds = requestedIds.filter((id) => visibleIds.has(id));
+    if (matchedIds.length === 0) return errorResponse(404, 'Not Found', 'Session not found');
+
+    try {
+      this.deps.titles.setHidden(true, matchedIds);
+    } catch (error) {
+      return errorResponse(500, 'Internal Server Error', `Failed to persist hidden sessions: ${errorMessage(error)}`);
+    }
+
+    this.notifySessionsChanged();
+    const count = matchedIds.length;
+    return jsonResponse(200, 'OK', {
+      ok: true,
+      hidden: count,
+      hiddenIds: matchedIds,
+      message: `Hidden ${count} session${count === 1 ? '' : 's'}`,
+    });
+  }
+
+  private async handleListHidden(): Promise<WorkerResponse> {
+    const force = this.consumeNeedsReload();
+    const { sessions: allSessions, titles } = await this.deps.cache.allSessionsSnapshot(force);
+    const byId = firstById(allSessions);
+
+    const items: Array<Record<string, unknown> & { tool: string; title: string; modifiedIso: string }> = [];
+    const counts = new Map<AITool, number>();
+
+    for (const id of [...titles.hidden].sort()) {
+      const s = byId.get(id);
+      if (s) {
+        counts.set(s.tool, (counts.get(s.tool) ?? 0) + 1);
+        items.push({
+          id: s.id,
+          sessionId: s.sessionId,
+          tool: s.tool,
+          toolName: toolName(s.tool),
+          title: titles.displayTitle(s),
+          cwdShort: shortPath(s.cwd, this.config.homeDir),
+          modifiedIso: modifiedIso(s.modified),
+          messageCount: s.visibleMessageCount,
+          canDelete: canDelete(s),
+        });
+        continue;
+      }
+      // Orphaned hidden ID: its session file is gone.
+      const prefix = toolPrefix(id);
+      const parsedTool = isAITool(prefix) ? prefix : undefined;
+      if (parsedTool) counts.set(parsedTool, (counts.get(parsedTool) ?? 0) + 1);
+      items.push({
+        id,
+        sessionId: id,
+        tool: parsedTool ?? 'other',
+        toolName: parsedTool ? toolName(parsedTool) : 'Other',
+        title: titles.custom.get(id) ?? titles.generated.get(id) ?? id,
+        cwdShort: '',
+        modifiedIso: '',
+        messageCount: 0,
+        canDelete: false,
+      });
+    }
+
+    items.sort((lhs, rhs) => {
+      if (lhs.modifiedIso !== rhs.modifiedIso) return lhs.modifiedIso > rhs.modifiedIso ? -1 : 1;
+      return lhs.title.toLowerCase().localeCompare(rhs.title.toLowerCase());
+    });
+
+    const tools = AI_TOOLS.filter((tool) => (counts.get(tool) ?? 0) > 0)
+      .map((tool) => ({ id: tool, name: toolName(tool), count: counts.get(tool) ?? 0 }));
+    return jsonResponse(200, 'OK', { sessions: items, tools, total: items.length });
+  }
+
+  private async handleUnhide(request: ParsedRequest): Promise<WorkerResponse> {
+    const parsed = parseJSON(request.body);
+    const obj = parsed.ok && isObject(parsed.value) ? parsed.value : undefined;
+    if (!obj) return errorResponse(400, 'Bad Request', 'Invalid JSON body');
+    const session = optionalString(obj, 'session');
+    const sessions = optionalStringArray(obj, 'sessions');
+    const tool = optionalString(obj, 'tool');
+    const all = obj.all === undefined || obj.all === null ? undefined : typeof obj.all === 'boolean' ? obj.all : 'invalid';
+    if (session === 'invalid' || sessions === 'invalid' || tool === 'invalid' || all === 'invalid') {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body');
+    }
+
+    let restored: number;
+    try {
+      if (all === true) {
+        restored = this.deps.titles.unhideAll();
+      } else if (tool !== undefined && tool.trim() !== '') {
+        const rawTool = tool.trim();
+        if (!isAITool(rawTool)) return errorResponse(400, 'Bad Request', 'Invalid tool id');
+        const { sessions: allSessions, titles } = await this.deps.cache.allSessionsSnapshot(false);
+        const byId = firstById(allSessions);
+        const matchingIds = [...titles.hidden].filter((id) => {
+          const s = byId.get(id);
+          if (s) return s.tool === rawTool;
+          return id.startsWith(`${rawTool}:`);
+        });
+        restored = this.deps.titles.setHidden(false, matchingIds);
+      } else {
+        const ids: string[] = [];
+        const single = session?.trim();
+        if (single) ids.push(single);
+        for (const raw of sessions ?? []) {
+          const id = raw.trim();
+          if (id !== '') ids.push(id);
+        }
+        if (ids.length === 0) {
+          return errorResponse(400, 'Bad Request', 'Specify session, sessions, tool, or all:true');
+        }
+        restored = this.deps.titles.setHidden(false, ids);
+      }
+    } catch (error) {
+      return errorResponse(500, 'Internal Server Error', `Failed to restore hidden sessions: ${errorMessage(error)}`);
+    }
+
+    if (restored > 0) this.notifySessionsChanged();
+    const message = restored === 0
+      ? 'No hidden sessions were restored'
+      : `Restored ${restored} hidden session${restored === 1 ? '' : 's'}`;
+    return jsonResponse(200, 'OK', { ok: true, restored, message });
+  }
+
+  private async handleQuotas(): Promise<WorkerResponse> {
+    const { sessions } = await this.loadSnapshot();
+    const quotas = this.deps.quotas.loadAll(sessions);
+    const usage = await this.cachedUsageSnapshot(30, '', undefined);
+    return jsonResponse(200, 'OK', { quotas: this.deps.quotas.filterToTokenSpenders(quotas, usage.providers) });
+  }
+
+  private async handleUsage(request: ParsedRequest): Promise<WorkerResponse> {
+    const days = Math.min(Math.max(parseQueryInt(request.query.get('days'), 30), 7), 90);
+    const rawTool = (request.query.get('tool') ?? '').trim().toLowerCase();
+    let toolFilter: AITool | undefined;
+    if (rawTool !== '') {
+      if (!isAITool(rawTool)) return errorResponse(400, 'Bad Request', 'Invalid tool filter');
+      toolFilter = rawTool;
+    }
+    return jsonResponse(200, 'OK', await this.cachedUsageSnapshot(days, rawTool, toolFilter));
+  }
+
+  /** 30 s cache shared by /api/usage and the /api/quotas token-spender filter. */
+  private async cachedUsageSnapshot(days: number, rawTool: string, toolFilter: AITool | undefined): Promise<UsageAnalyticsSnapshot> {
+    const key = `${days}:${rawTool}`;
+    const now = new Date();
+    if (
+      !this.needsReload
+      && this.usage !== undefined
+      && this.usageKey === key
+      && now.getTime() - this.usageAt < USAGE_CACHE_MS
+    ) {
+      return this.usage;
+    }
+
+    const { sessions } = await this.loadSnapshot();
+    const quotas = this.deps.quotas.loadAll(sessions);
+    const snapshot = this.deps.usage.build({ sessions, quotas, days, toolFilter, now });
+    this.usageKey = key;
+    this.usageAt = now.getTime();
+    this.usage = snapshot;
+    return snapshot;
+  }
+
+  private transferTargetDTOs(session: Session): Array<{ id: AITool; name: string }> {
+    return this.deps.transferTargets(session.tool).map((tool) => ({ id: tool, name: toolName(tool) }));
+  }
+}
+
+/** `SessionsMutationRequestDTO.normalizedIds`: trimmed, non-empty, de-duplicated, order kept. */
+function parseIdPayload(body: Buffer): string[] | 'invalid' {
+  const parsed = parseJSON(body);
+  if (!parsed.ok || !isObject(parsed.value)) return 'invalid';
+  const session = optionalString(parsed.value, 'session');
+  const sessions = optionalStringArray(parsed.value, 'sessions');
+  if (session === 'invalid' || sessions === 'invalid') return 'invalid';
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string): void => {
+    const id = raw.trim();
+    if (id !== '' && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  };
+  if (session !== undefined) add(session);
+  for (const raw of sessions ?? []) add(raw);
+  return out;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

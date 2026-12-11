@@ -1,0 +1,13 @@
+.DS_Store
+.gemini/
+.impeccable/config.local.json
+PLAN-*.md
+.21st/
+.impeccable/
+*.env
+*.pem
+*.key
+CLAUDE.md
+node_modules/
+dist/
+.claude/

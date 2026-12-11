@@ -1,0 +1,5460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SessionMem</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D0D0D'/%3E%3Cpath d='M6 10.5L11.5 16L6 21.5' stroke='%23D6ADF2' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='12.5' y1='21.5' x2='17.5' y2='21.5' stroke='%238E8E93' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M20 21.5V10.5L23.5 16L27 10.5V21.5' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg-frame: #0D0D0D;
+  --bg-canvas: #1A1A1A;
+  --bg-elevated: #212121;
+  --bg-raised: #242424;
+  --bg-active: #2A2A2A;
+  --bg-subtle: #141414;
+  --border-hairline: rgba(255, 255, 255, 0.075);
+  --border-strong: #333335;
+  --text-primary: #F2F2F3;
+  --text-secondary: #9A9AA0;
+  --text-tertiary: #909096;
+  --primary-fill: #F0F0F0;
+  --primary-ink: #141414;
+  --primary-hover: #FFFFFF;
+  --accent-lilac: #D6ADF2;
+  --accent-blue: #42A0FF;
+  --danger: #FD2F3B;
+  --live-green: #4ADE80;
+  --live-amber: #FBBF24;
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --code-bg: #141414;
+  --code-header: #1C1C1E;
+  --highlight-bg: rgba(214, 173, 242, 0.22);
+  --highlight-ink: #F4E8FD;
+  --logo-m: #FFFFFF;
+  --logo-bar: #8E8E93;
+  --logo-badge-bg: #171719;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+
+  /* Island telemetry bar (always matte obsidian) */
+  --island-bg: #0B0B0D;
+  --island-border: rgba(255, 255, 255, 0.11);
+  --island-text: rgba(255, 255, 255, 0.92);
+  --island-muted: rgba(255, 255, 255, 0.72);
+  --island-dim: rgba(255, 255, 255, 0.45);
+  --island-emerald: #5CE082;
+  --island-cost: #F5C45C;
+
+  /* Tool accents (dark) */
+  --tool-claude: #F29E66;
+  --tool-codex: #4FD699;
+  --tool-gemini: #99ABFF;
+  --tool-openbot: #61BFFF;
+  --tool-copilot: #D18AFF;
+  --tool-opencode: #3DDBDB;
+  --tool-qwen: #8F8AFF;
+  --tool-ollama: #B8D1F5;
+  --tool-cursor: #6BD6F5;
+  --tool-pi: #FAC752;
+  --tool-hermes: #FA7AAD;
+  --tool-goose: #7AE080;
+
+  --ease-openbot: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-frame: #E8E8EB;
+    --bg-canvas: #FFFFFF;
+    --bg-elevated: #F5F5F6;
+    --bg-raised: #F0F0F2;
+    --bg-active: #E4E4E8;
+    --bg-subtle: #F0F0F2;
+    --border-hairline: rgba(20, 20, 20, 0.08);
+    --border-strong: #DCDCE0;
+    --text-primary: #141416;
+    --text-secondary: #5E5E64;
+    --text-tertiary: #64646A;
+    --primary-fill: #141414;
+    --primary-ink: #FFFFFF;
+    --primary-hover: #262629;
+    --accent-lilac: #8E4FC0;
+    --accent-blue: #0064C8;
+    --danger: #E8222D;
+    --live-green: #16A34A;
+    --live-amber: #D97706;
+    --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.14);
+    --shadow-toast: 0 8px 20px rgba(0, 0, 0, 0.14);
+    --code-bg: #F5F5F7;
+    --code-header: #ECECEF;
+    --highlight-bg: rgba(142, 79, 192, 0.16);
+    --highlight-ink: #4A1D75;
+    --logo-m: #141416;
+    --logo-bar: #7A7A82;
+    --logo-badge-bg: #FFFFFF;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.16);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.28);
+
+    /* Tool accents (light) */
+    --tool-claude: #C75917;
+    --tool-codex: #128052;
+    --tool-gemini: #4D54C7;
+    --tool-openbot: #0F70B8;
+    --tool-copilot: #9438C2;
+    --tool-opencode: #0A858F;
+    --tool-qwen: #473DD1;
+    --tool-ollama: #42618A;
+    --tool-cursor: #1A7AA3;
+    --tool-pi: #BD7A0F;
+    --tool-hermes: #BD2E6B;
+    --tool-goose: #2E8A3D;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-frame);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+button, input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* App Shell */
+.app-shell {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-frame);
+  padding: 8px 8px 8px 0;
+  gap: 0;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 316px;
+  min-width: 276px;
+  max-width: 360px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-frame);
+  padding: 4px 10px 4px 12px;
+  user-select: none;
+}
+
+.sidebar-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 2px 0;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--logo-badge-bg);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  transition: background 180ms var(--ease-openbot), box-shadow 180ms var(--ease-openbot);
+}
+
+.live-indicator.connected {
+  color: var(--text-secondary);
+}
+
+.live-indicator.connected .live-dot {
+  background: var(--live-green);
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.22);
+}
+
+.live-indicator.reconnecting .live-dot {
+  background: var(--live-amber);
+}
+
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot), transform 100ms var(--ease-openbot);
+  padding: 0;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+}
+
+.icon-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.icon-btn.active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.icon-btn[hidden] {
+  display: none;
+}
+
+/* Hide and Delete sit in separate groups; Delete's group is divided on both sides. */
+.header-danger-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px;
+  padding: 0 6px;
+  border-left: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border-strong);
+}
+
+.header-danger-group[hidden] {
+  display: none;
+}
+
+/* Visible on keyboard focus, so the icon-only buttons name their action. */
+.icon-btn[data-label] {
+  position: relative;
+}
+
+.icon-btn[data-label]:focus-visible::after {
+  content: attr(data-label);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-toast);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.icon-btn.spinning svg {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Search Input */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 0 8px 0 10px;
+  height: 34px;
+  transition: border-color 140ms var(--ease-openbot), background 140ms var(--ease-openbot);
+}
+
+.search-box:focus-within {
+  border-color: var(--border-strong);
+  background: var(--bg-raised);
+}
+
+.search-box svg {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  margin-right: 7px;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--text-primary);
+  padding: 0;
+}
+
+.search-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.search-kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.search-clear {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin-left: 4px;
+}
+
+.search-clear:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+/* Wrapping Tool Filter Chips */
+.tool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
+  white-space: nowrap;
+}
+
+.tool-chip:hover {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.tool-chip.active {
+  background: var(--primary-fill);
+  color: var(--primary-ink);
+  border-color: transparent;
+}
+
+.tool-chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tool-chip.active .chip-dot {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.tool-chip .chip-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+
+.tool-png-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.tool-png {
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Concentric Dual-Ring Quota Strip (all installed agents) */
+.quota-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+
+/* Icon rail (far left): Sessions and Usage on top, quota rings and hidden sessions at the bottom */
+.icon-rail {
+  width: 64px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  min-height: 0;
+  background: var(--bg-frame);
+}
+
+.rail-spacer {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rail-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.rail-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rail-btn:hover {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.rail-btn.active {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.icon-rail .quota-card {
+  width: 52px;
+  padding: 4px;
+}
+
+.quota-strip[hidden] {
+  display: none;
+}
+
+.quota-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px 5px 7px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  text-align: center;
+  width: 66px;
+  flex: 0 0 auto;
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.quota-card:hover {
+  background: var(--bg-raised);
+  border-color: var(--border-strong);
+}
+
+.quota-card.active {
+  border-color: var(--primary-fill);
+  background: var(--bg-active);
+}
+
+.quota-ring-box {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quota-ring-svg {
+  width: 42px;
+  height: 42px;
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.quota-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.11);
+}
+
+@media (prefers-color-scheme: light) {
+  .quota-ring-track {
+    stroke: rgba(20, 20, 24, 0.11);
+  }
+}
+
+.quota-ring-arc {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms var(--ease-openbot), stroke 180ms var(--ease-openbot);
+}
+
+.quota-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.quota-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.quota-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quota-compact-vals {
+  font-size: 9.5px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.quota-val {
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.quota-val.ok { color: #2BD96B; }
+.quota-val.warn { color: #F5A623; }
+.quota-val.low { color: var(--danger); }
+
+@media (prefers-color-scheme: light) {
+  .quota-val.ok { color: #16A34A; }
+  .quota-val.warn { color: #D97706; }
+}
+
+/* Session List */
+.session-list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 2px 12px 0;
+  margin-right: -2px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.01em;
+}
+
+.group-header:first-child {
+  padding-top: 2px;
+}
+
+.group-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.group-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.session-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.session-item:hover {
+  background: var(--bg-elevated);
+}
+
+.session-item.selected {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+}
+
+.session-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.session-title {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-primary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.session-time {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.session-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.tool-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.session-cwd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.session-msgs {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.search-snippet {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.search-snippet mark {
+  background: var(--highlight-bg);
+  color: var(--highlight-ink);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.sidebar-footer {
+  padding: 8px 6px 2px 6px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Main Stage (OpenBot 14px rounded stage) */
+.main-stage {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Mobile sidebar toggle */
+.mobile-menu-btn {
+  display: none;
+}
+
+/* Auth Banner */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 10, 12, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.auth-overlay[hidden] {
+  display: none;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.auth-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.auth-cmd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 9px 11px;
+  color: var(--text-primary);
+  user-select: all;
+}
+
+.auth-form {
+  display: flex;
+  gap: 8px;
+}
+
+.auth-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.auth-error {
+  font-size: 12px;
+  color: var(--danger);
+  margin: 0;
+}
+
+/* Transcript Header (Pinned) */
+.transcript-header {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  z-index: 10;
+}
+
+.transcript-header-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 14px 24px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.header-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.header-title-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.header-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+  line-height: 1.3;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 550;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot), transform 100ms var(--ease-openbot);
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-raised);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background: var(--primary-fill);
+  color: var(--primary-ink);
+  border-color: transparent;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.icon-btn.danger:hover:not(:disabled) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.icon-btn-badge-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.icon-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--accent-lilac);
+  color: #141414;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.icon-badge[hidden] {
+  display: none;
+}
+
+/* Bulk Select Checkboxes & Bar */
+.session-item.has-checkbox {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.session-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bulk-check {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.session-item.bulk-checked {
+  background: color-mix(in srgb, var(--accent-lilac) 11%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--accent-lilac) 38%, transparent);
+}
+
+.session-item.bulk-checked .bulk-check {
+  background: var(--primary-fill);
+  border-color: var(--primary-fill);
+  color: var(--primary-ink);
+}
+
+.bulk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  margin: 6px 0 4px 0;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  animation: popIn 140ms var(--ease-openbot);
+}
+
+.bulk-bar[hidden] {
+  display: none;
+}
+
+.bulk-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.bulk-bar-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bulk-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.bulk-link:hover {
+  color: var(--text-primary);
+}
+
+.bulk-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bulk-reason {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.bulk-bar-actions .btn {
+  flex: 1;
+  height: 28px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+
+/* Matte Modals (Confirm Delete & Hidden Sessions) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: modalFade 130ms var(--ease-openbot);
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+@keyframes modalFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-card {
+  width: min(440px, 100%);
+  max-height: min(82vh, 680px);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: popIn 150ms var(--ease-openbot);
+}
+
+.modal-card.modal-wide {
+  width: min(620px, 100%);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px 12px 18px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.modal-body {
+  padding: 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-body p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.modal-list-preview {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 8px 11px;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.modal-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modal-list-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.modal-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 15px 18px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.hidden-group {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.hidden-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hidden-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hidden-row:last-child {
+  border-bottom: none;
+}
+
+.hidden-row-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hidden-row-title {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-row-meta {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Usage & Cost Analytics Stage */
+.usage-stage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 26px 32px 44px 32px;
+}
+
+.usage-inner {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.usage-top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.usage-hero-cost {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 10px 0;
+}
+
+.usage-subtitle {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.usage-subtitle-dim {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.usage-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.usage-range-group {
+  display: inline-flex;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.usage-range-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
+}
+
+.usage-range-btn:hover {
+  color: var(--text-primary);
+}
+
+.usage-range-btn.active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.usage-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.usage-provider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  margin: -8px -10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  width: calc(100% + 20px);
+  transition: background 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.usage-provider-row:hover {
+  background: var(--bg-elevated);
+}
+
+.usage-provider-row.active {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.usage-provider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.usage-provider-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+.usage-provider-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.usage-provider-quota-tag {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+
+.usage-provider-cost {
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.usage-provider-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.usage-section-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.usage-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.usage-link-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.usage-chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.usage-chart-svg {
+  width: 100%;
+  height: 248px;
+  display: block;
+  overflow: visible;
+}
+
+.usage-chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 30;
+  background: var(--bg-frame);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 8px 10px;
+  box-shadow: var(--shadow-popover);
+  font-size: 11.5px;
+  min-width: 155px;
+  color: var(--text-primary);
+}
+
+.usage-chart-tooltip[hidden] {
+  display: none;
+}
+
+.usage-daily-table-wrap {
+  margin-top: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.usage-daily-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-daily-table th,
+.usage-daily-table td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.usage-daily-table th {
+  color: var(--text-tertiary);
+  font-weight: 600;
+  background: var(--bg-raised);
+}
+
+.usage-daily-table td.num,
+.usage-daily-table th.num {
+  text-align: right;
+}
+
+.usage-daily-table tr:last-child td {
+  border-bottom: none;
+}
+
+.usage-totals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.usage-total-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-total-label {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.usage-total-value {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+@media (max-width: 680px) {
+  .usage-stage {
+    padding: 18px 16px 32px 16px;
+  }
+  .usage-totals-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Transfer Dropdown */
+.dropdown {
+  position: relative;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 196px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: var(--shadow-popover);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top right;
+  animation: popIn 140ms var(--ease-openbot);
+}
+
+.dropdown-menu[hidden] {
+  display: none;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dropdown-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding: 5px 8px 4px 8px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: background 100ms var(--ease-openbot);
+}
+
+.dropdown-item:hover {
+  background: var(--bg-active);
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--border-hairline);
+  margin: 4px 4px;
+}
+
+.dropdown-item-danger {
+  color: var(--danger);
+}
+
+.dropdown-item[hidden] {
+  display: none;
+}
+
+/* Narrow header: Find, Copy MD, Hide and Delete collapse into the More menu */
+#moreDropdown {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  #findInTranscriptBtn,
+  #copyMarkdownBtn,
+  #hideSessionBtn,
+  #deleteSessionBtn {
+    display: none;
+  }
+  #moreDropdown {
+    display: block;
+  }
+  /* Title keeps its natural width; actions drop to their own row only when the title is long */
+  .header-top-row {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .header-title-area {
+    flex: 1 1 auto;
+  }
+  .mobile-menu-btn {
+    flex-shrink: 0;
+  }
+}
+
+/* Header Metadata Row */
+.header-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.meta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
+  max-width: 300px;
+}
+
+.meta-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.meta-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot), border-color 120ms var(--ease-openbot);
+}
+
+.meta-pill-btn:hover {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.meta-pill-btn.active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* Dynamic-Island-Style Obsidian Telemetry Pill */
+.telemetry-island {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: var(--island-bg);
+  border: 1px solid var(--island-border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--island-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-left, .telemetry-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.telemetry-model {
+  font-weight: 600;
+  color: var(--island-text);
+}
+
+.telemetry-effort {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  line-height: 1.3;
+}
+
+.telemetry-sep {
+  color: var(--island-dim);
+}
+
+.telemetry-tokens {
+  color: var(--island-muted);
+  cursor: help;
+}
+
+.telemetry-cost {
+  color: var(--island-cost);
+  font-weight: 600;
+  cursor: help;
+}
+
+.telemetry-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--island-emerald);
+  font-weight: 600;
+}
+
+/* In-Transcript Filter Bar */
+.transcript-filter-bar {
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
+.transcript-filter-bar[hidden] {
+  display: none;
+}
+
+.transcript-filter-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 7px 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transcript-filter-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.transcript-filter-count {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Transcript Scroll & Messages */
+.transcript-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+.transcript-body {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 20px 24px 48px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* User Bubble */
+.msg-user-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 64px;
+}
+
+.msg-user-bubble {
+  max-width: 100%;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  padding: 10px 15px;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-openbot);
+}
+
+.msg-user-wrap:hover .msg-actions,
+.msg-user-wrap:focus-within .msg-actions,
+.msg-assistant-wrap:hover .msg-actions,
+.msg-assistant-wrap:focus-within .msg-actions {
+  opacity: 1;
+}
+
+.copy-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  transition: background 120ms var(--ease-openbot), color 120ms var(--ease-openbot);
+}
+
+.copy-mini-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+}
+
+/* Assistant Row */
+.msg-assistant-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.msg-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.msg-assistant-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-role-label {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+/* Search jump highlight */
+.msg-matched {
+  animation: matchFlash 1.8s var(--ease-openbot);
+}
+
+@keyframes matchFlash {
+  0%, 35% { box-shadow: 0 0 0 2px var(--accent-lilac); border-radius: 14px; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+/* System / Injected Disclosure Card */
+.msg-injected {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.msg-injected summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.msg-injected summary::-webkit-details-marker {
+  display: none;
+}
+
+.msg-injected summary .chevron {
+  transition: transform 140ms var(--ease-openbot);
+  color: var(--text-tertiary);
+}
+
+.msg-injected[open] summary .chevron {
+  transform: rotate(90deg);
+}
+
+.msg-injected-body {
+  margin: 10px 0 2px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Markdown Typography */
+.md {
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+
+.md p {
+  margin: 0 0 10px 0;
+}
+
+.md h1, .md h2, .md h3, .md h4 {
+  margin: 16px 0 8px 0;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.md h1 { font-size: 17px; }
+.md h2 { font-size: 15.5px; }
+.md h3 { font-size: 14px; }
+.md h4 { font-size: 13.5px; color: var(--text-secondary); }
+
+.md ul, .md ol {
+  margin: 0 0 10px 0;
+  padding-left: 20px;
+}
+
+.md li {
+  margin: 3px 0;
+}
+
+.md blockquote {
+  margin: 8px 0 10px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.md hr {
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+  margin: 14px 0;
+}
+
+.md a {
+  color: var(--accent-blue);
+  text-decoration: none;
+}
+
+.md a:hover {
+  text-decoration: underline;
+}
+
+.md code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.md .code-block {
+  margin: 10px 0 12px 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.md .code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: var(--code-header);
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.md .code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.md .code-copy-btn:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.md .code-block pre {
+  margin: 0;
+  padding: 11px 13px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.md .code-block pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+.md .table-wrap {
+  overflow-x: auto;
+  margin: 10px 0 12px 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+}
+
+.md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.md th, .md td {
+  padding: 7px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.md th {
+  background: var(--bg-elevated);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.md tr:last-child td {
+  border-bottom: none;
+}
+
+/* Empty & Loading States */
+.empty-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+  gap: 10px;
+  color: var(--text-secondary);
+}
+
+.empty-stage h2 {
+  margin: 4px 0 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.empty-stage p {
+  margin: 0;
+  max-width: 360px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.empty-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.empty-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.error-card {
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.empty-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sidebar-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.skeleton-row {
+  padding: 10px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.skeleton-bar {
+  height: 11px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  animation: pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+/* Scroll-to-latest button */
+.scroll-bottom-btn {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-toast);
+  transition: transform 120ms var(--ease-openbot), opacity 140ms var(--ease-openbot), background 120ms var(--ease-openbot);
+}
+
+.scroll-bottom-btn[hidden] {
+  display: none;
+}
+
+.scroll-bottom-btn:hover {
+  background: var(--bg-active);
+  transform: translateY(-1px);
+}
+
+/* Toast */
+.toast-stack {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-toast);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: toastIn 160ms var(--ease-openbot);
+  pointer-events: auto;
+}
+
+.toast-action {
+  border: none;
+  background: transparent;
+  padding: 0 0 0 4px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-blue);
+  cursor: pointer;
+}
+
+.toast.error {
+  border-color: var(--danger);
+}
+
+.toast.leaving {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 140ms var(--ease-openbot), transform 140ms var(--ease-openbot);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Responsive drawer */
+@media (max-width: 860px) {
+  .app-shell {
+    padding: 0;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 90;
+    width: min(320px, 86vw);
+    border-right: 1px solid var(--border-strong);
+    transform: translateX(-100%);
+    transition: transform 180ms var(--ease-openbot);
+    box-shadow: var(--shadow-popover);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(0, 0, 0, 0.5);
+  }
+  .sidebar-backdrop[hidden] {
+    display: none;
+  }
+  .main-stage {
+    border-radius: 0;
+    border: none;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .icon-rail {
+    width: 56px;
+  }
+  .transcript-header-inner,
+  .transcript-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .msg-user-wrap {
+    padding-left: 24px;
+  }
+}
+
+/* Touch: no hover to reveal message actions, and tap targets need 44px */
+@media (hover: none) {
+  .msg-actions {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .btn {
+    height: 44px;
+  }
+  .copy-mini-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .dropdown-item {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+
+  <nav id="iconRail" class="icon-rail" aria-label="Main navigation">
+    <button id="railSessionsBtn" class="rail-btn active" type="button" title="Sessions" aria-label="Sessions" aria-current="page">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 4h7.5M6 8h7.5M6 12h7.5"/>
+        <circle cx="3.2" cy="4" r=".8" fill="currentColor" stroke="none"/>
+        <circle cx="3.2" cy="8" r=".8" fill="currentColor" stroke="none"/>
+        <circle cx="3.2" cy="12" r=".8" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+    <button id="railUsageBtn" class="rail-btn" type="button" title="Usage &amp; cost" aria-label="Usage and cost">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M2.5 13.5h11"/>
+        <rect x="3.6" y="8" width="2.2" height="5"/>
+        <rect x="7" y="4.8" width="2.2" height="8.2"/>
+        <rect x="10.4" y="2.5" width="2.2" height="10.5"/>
+      </svg>
+    </button>
+    <div class="rail-spacer" aria-hidden="true"></div>
+    <div id="quotaStrip" class="quota-strip" aria-label="Remaining AI quotas" hidden></div>
+    <span class="icon-btn-badge-wrap">
+            <button id="hiddenBtn" class="rail-btn" type="button" title="Hidden sessions" aria-label="Hidden sessions">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 2l12 12"/>
+                <path d="M6.6 6.6A2 2 0 0 0 9.4 9.4"/>
+                <path d="M4.2 4.3C2.7 5.3 1.7 6.8 1.5 8c.9 2.7 3.5 4.5 6.5 4.5 1.1 0 2.1-.2 3-.7"/>
+                <path d="M7.1 3.6c.3-.1.6-.1.9-.1 3 0 5.6 1.8 6.5 4.5-.3.9-.8 1.7-1.5 2.4"/>
+              </svg>
+            </button>
+            <span id="hiddenCountBadge" class="icon-badge" hidden>0</span>
+          </span>
+  </nav>
+
+  <aside id="sidebar" class="sidebar" aria-label="Sessions sidebar">
+    <div class="sidebar-top">
+      <div class="brand-bar">
+        <div class="brand-lockup">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M3.5 8.5L9 14L3.5 19.5" stroke="var(--accent-lilac)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="10.2" y1="19.5" x2="15" y2="19.5" stroke="var(--logo-bar)" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M17.4 19.5V8.5L21 14.2L24.6 8.5V19.5" stroke="var(--logo-m)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="brand-title-wrap">
+            <span class="brand-name">SessionMem</span>
+            <span id="liveIndicator" class="live-indicator" title="Live session updates status">
+              <span class="live-dot"></span>
+              <span id="liveText">Paused</span>
+            </span>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button id="selectModeBtn" class="icon-btn" type="button" title="Select multiple sessions" aria-label="Select multiple sessions" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6"/>
+              <path d="M5.2 8.2l1.9 1.9 3.8-4"/>
+            </svg>
+          </button>
+          <button id="refreshBtn" class="icon-btn" type="button" title="Refresh sessions" aria-label="Refresh sessions">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.62"/>
+              <path d="M13.5 2.5v2.75h-2.75"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.8"/>
+          <path d="M10.7 10.7L14 14"/>
+        </svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="Search sessions & transcripts…" autocomplete="off" spellcheck="false" aria-label="Search sessions and transcripts">
+        <button id="searchClearBtn" class="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8"/>
+          </svg>
+        </button>
+        <span id="searchKbd" class="search-kbd" aria-hidden="true">/</span>
+      </div>
+
+      <div id="toolChips" class="tool-chips" role="group" aria-label="Filter by AI tool"></div>
+    </div>
+
+    <div id="sessionList" class="session-list-scroll" role="group" aria-label="Sessions"></div>
+
+    <div id="bulkBar" class="bulk-bar" hidden>
+      <div class="bulk-bar-top">
+        <span id="bulkCount">0 selected</span>
+        <div class="bulk-bar-links">
+          <button id="bulkSelectAllBtn" class="bulk-link" type="button">Select All</button>
+          <button id="bulkCancelBtn" class="bulk-link" type="button">Done</button>
+        </div>
+      </div>
+      <div class="bulk-bar-actions">
+        <button id="bulkHideBtn" class="btn" type="button" disabled>Hide</button>
+        <button id="bulkDeleteBtn" class="btn btn-danger" type="button" disabled aria-describedby="bulkReason">Move to Trash</button>
+      </div>
+      <div id="bulkReason" class="bulk-reason" hidden></div>
+    </div>
+
+    <div class="sidebar-footer" title="Serving on 127.0.0.1 (this machine only)">
+      <span id="sidebarSummary">0 sessions</span>
+    </div>
+  </aside>
+
+  <main class="main-stage" id="mainStage">
+    <div id="emptyStage" class="empty-stage">
+      <button id="emptyMenuBtn" class="btn mobile-menu-btn" type="button" style="margin-bottom:8px;">Browse Sessions</button>
+      <div class="brand-logo" style="width:44px;height:44px;border-radius:12px;" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3.5 8.5L9 14L3.5 19.5" stroke="var(--accent-lilac)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="10.2" y1="19.5" x2="15" y2="19.5" stroke="var(--logo-bar)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M17.4 19.5V8.5L21 14.2L24.6 8.5V19.5" stroke="var(--logo-m)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>Select a session</h2>
+      <p>Choose any conversation from the sidebar or press <kbd style="font-family:var(--font-mono);font-size:11.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--border-strong);background:var(--bg-elevated);">/</kbd> to search across your AI agents.</p>
+    </div>
+
+    <div id="usageView" class="usage-stage" style="display:none;" aria-label="Usage and cost analytics">
+      <div id="usageInner" class="usage-inner"></div>
+    </div>
+
+    <div id="transcriptView" style="display:none;flex-direction:column;height:100%;min-height:0;">
+      <header class="transcript-header">
+        <div class="transcript-header-inner">
+          <div class="header-top-row">
+            <div class="header-title-area">
+              <button id="mobileMenuBtn" class="icon-btn mobile-menu-btn" type="button" aria-label="Open sessions sidebar" title="Sessions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                  <path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>
+                </svg>
+              </button>
+              <h1 id="transcriptTitle" class="header-title"></h1>
+            </div>
+
+            <div class="header-actions">
+              <button id="findInTranscriptBtn" class="icon-btn" type="button" title="Filter turns in transcript" aria-label="Filter turns in transcript">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="7" cy="7" r="4.8"/>
+                  <path d="M10.7 10.7L14 14"/>
+                </svg>
+              </button>
+
+              <button id="hideSessionBtn" class="icon-btn" type="button" title="Hide from this UI and agents' search (reversible)" aria-label="Hide from this UI and agents' search (reversible)" data-label="Hide">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 2l12 12"/>
+                  <path d="M6.6 6.6A2 2 0 0 0 9.4 9.4"/>
+                  <path d="M4.2 4.3C2.7 5.3 1.7 6.8 1.5 8c.9 2.7 3.5 4.5 6.5 4.5 1.1 0 2.1-.2 3-.7"/>
+                  <path d="M7.1 3.6c.3-.1.6-.1.9-.1 3 0 5.6 1.8 6.5 4.5-.3.9-.8 1.7-1.5 2.4"/>
+                </svg>
+              </button>
+
+              <div id="deleteGroup" class="header-danger-group">
+              <button id="deleteSessionBtn" class="icon-btn danger" type="button" title="Move to Trash" aria-label="Move to Trash" data-label="Move to Trash">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 4.2h11"/>
+                  <path d="M6 4.2V2.8A.8.8 0 0 1 6.8 2h2.4a.8.8 0 0 1 .8.8v1.4"/>
+                  <path d="M4.2 4.2l.7 8.7a1.2 1.2 0 0 0 1.2 1.1h3.8a1.2 1.2 0 0 0 1.2-1.1l.7-8.7"/>
+                </svg>
+              </button>
+              </div>
+
+              <button id="copyMarkdownBtn" class="btn" type="button" title="Copy session transcript as Markdown">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="5" width="8.5" height="8.5" rx="1.8"/>
+                  <path d="M3.5 11H3a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 3 2h6a1.5 1.5 0 0 1 1.5 1.5V4"/>
+                </svg>
+                <span>Copy MD</span>
+              </button>
+
+              <div class="dropdown" id="transferDropdown">
+                <button id="transferBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 5.5h9.5m0 0L9 2.5m3 3L9 8.5"/>
+                    <path d="M13.5 10.5H4m0 0l3-3m-3 3l3 3"/>
+                  </svg>
+                  <span>Transfer</span>
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 6.5L8 10l3.5-3.5"/>
+                  </svg>
+                </button>
+                <div id="transferMenu" class="dropdown-menu" role="menu" hidden></div>
+              </div>
+
+              <button id="resumeBtn" class="btn btn-primary" type="button">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor" stroke="none"/>
+                </svg>
+                <span id="resumeBtnLabel">Resume</span>
+              </button>
+
+              <div class="dropdown" id="moreDropdown">
+                <button id="moreBtn" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More session actions" title="More session actions">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <circle cx="3.5" cy="8" r="1.4"/>
+                    <circle cx="8" cy="8" r="1.4"/>
+                    <circle cx="12.5" cy="8" r="1.4"/>
+                  </svg>
+                </button>
+                <div id="moreMenu" class="dropdown-menu" role="menu" aria-label="More session actions" hidden>
+                  <button type="button" class="dropdown-item" role="menuitem" data-more-target="findInTranscriptBtn">Filter turns</button>
+                  <button type="button" class="dropdown-item" role="menuitem" data-more-target="copyMarkdownBtn">Copy as Markdown</button>
+                  <div class="dropdown-divider" role="separator"></div>
+                  <button type="button" class="dropdown-item" role="menuitem" data-more-target="hideSessionBtn">Hide session</button>
+                  <button id="moreDeleteItem" type="button" class="dropdown-item dropdown-item-danger" role="menuitem" data-more-target="deleteSessionBtn">Move to Trash</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="headerMetaRow" class="header-meta-row"></div>
+          <div id="telemetrySlot"></div>
+        </div>
+      </header>
+
+      <div id="transcriptFilterBar" class="transcript-filter-bar" hidden>
+        <div class="transcript-filter-inner">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="var(--text-tertiary)" stroke-width="1.6" stroke-linecap="round">
+            <circle cx="7" cy="7" r="4.8"/>
+            <path d="M10.7 10.7L14 14"/>
+          </svg>
+          <input id="transcriptFilterInput" class="transcript-filter-input" type="search" placeholder="Filter turns in this transcript…" autocomplete="off" spellcheck="false" aria-label="Filter turns in this transcript">
+          <span id="transcriptFilterCount" class="transcript-filter-count"></span>
+          <button id="transcriptFilterClose" class="icon-btn" type="button" aria-label="Close transcript filter" title="Close (Esc)">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 4l8 8M12 4l-8 8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="transcriptScroll" class="transcript-scroll">
+        <div id="transcriptBody" class="transcript-body"></div>
+      </div>
+
+      <button id="scrollBottomBtn" class="scroll-bottom-btn" type="button" title="Scroll to latest message" aria-label="Scroll to latest message" hidden>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3.2v9.6M4 9l4 4 4-4"/>
+        </svg>
+      </button>
+    </div>
+  </main>
+</div>
+
+<div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authHeading" hidden>
+  <div class="auth-card">
+    <div class="auth-card-head">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3.5 8.5L9 14L3.5 19.5" stroke="var(--accent-lilac)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="10.2" y1="19.5" x2="15" y2="19.5" stroke="var(--logo-bar)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M17.4 19.5V8.5L21 14.2L24.6 8.5V19.5" stroke="var(--logo-m)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2 id="authHeading">Authentication required</h2>
+    </div>
+    <p>Open the tokenized localhost URL printed by <code style="font-family:var(--font-mono);font-size:12px;">sessionmem serve</code>, or paste the session token below.</p>
+    <div class="auth-cmd">sessionmem serve</div>
+    <form id="authForm" class="auth-form">
+      <input id="authTokenInput" class="auth-input" type="password" placeholder="Paste bearer token…" autocomplete="off" spellcheck="false" aria-label="Session token">
+      <button class="btn btn-primary" type="submit">Connect</button>
+    </form>
+    <p id="authError" class="auth-error" hidden></p>
+  </div>
+</div>
+
+<div id="confirmDeleteModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteHeading" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="confirmDeleteHeading">Move session to Trash?</h2>
+      <button id="confirmDeleteCloseBtn" class="icon-btn" type="button" aria-label="Close">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmDeleteDesc"></p>
+      <div id="confirmDeleteList" class="modal-list-preview"></div>
+      <div id="confirmDeleteNote" class="modal-note" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button id="confirmDeleteCancelBtn" class="btn" type="button">Cancel</button>
+      <button id="confirmDeleteSubmitBtn" class="btn btn-danger" type="button">Move to Trash</button>
+    </div>
+  </div>
+</div>
+
+<div id="hiddenModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="hiddenModalHeading" hidden>
+  <div class="modal-card modal-wide">
+    <div class="modal-head">
+      <h2 id="hiddenModalHeading">Hidden Sessions</h2>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="unhideAllBtn" class="btn" type="button" style="height:27px;font-size:12px;" hidden>Unhide All</button>
+        <button id="hiddenModalCloseBtn" class="icon-btn" type="button" aria-label="Close">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <p>Hidden sessions are excluded from the SessionMem UI, search, and all agents. Restore individual chats or an entire agent category anytime.</p>
+      <div id="hiddenToolChips" class="tool-chips" role="group" aria-label="Filter hidden sessions by AI tool"></div>
+      <div id="hiddenListContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'sessionmem_local_token';
+
+  // --- Token Extraction & URL Sanitization ---
+  let authToken = '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get('token');
+    if (urlToken && urlToken.trim()) {
+      authToken = urlToken.trim();
+      try { localStorage.setItem(STORAGE_KEY, authToken); } catch (_) {}
+      params.delete('token');
+      const remaining = params.toString();
+      const cleanUrl = window.location.pathname + (remaining ? '?' + remaining : '') + window.location.hash;
+      window.history.replaceState(null, '', cleanUrl);
+    } else {
+      try {
+        const cached = localStorage.getItem(STORAGE_KEY);
+        if (cached && cached.trim()) authToken = cached.trim();
+      } catch (_) {}
+    }
+  } catch (_) {}
+
+  // --- Application State ---
+  const state = {
+    sessions: [],
+    tools: [],
+    totalSessionCount: 0,
+    searchQuery: '',
+    searchHits: null,
+    searchTotal: 0,
+    searchSeq: 0,
+    selectedTool: '',
+    selectedId: null,
+    activeSession: null,
+    activeRequestSeq: 0,
+    showInjected: false,
+    transcriptFilterOpen: false,
+    transcriptFilter: '',
+    pendingScrollIndex: null,
+    loadingList: false,
+    loadingDetail: false,
+    eventSource: null,
+    sseStatus: 'offline',
+    codeBlockTexts: [],
+    lastVisibleIds: [],
+    hiddenCount: 0,
+    bulkMode: false,
+    bulkSelected: new Set(),
+    lastBulkAnchorId: null,
+    pendingDeleteIds: [],
+    deleteMovesToTrash: false,
+    hiddenSessions: [],
+    hiddenTools: [],
+    hiddenFilterTool: '',
+    quotas: [],
+    quotasAt: 0,
+    usageOpen: false,
+    usageDays: 30,
+    usageShowDailyTable: false,
+    usageData: null,
+    usageLoading: false
+  };
+
+  // --- DOM References ---
+  const el = {
+    sidebar: document.getElementById('sidebar'),
+    sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+    liveIndicator: document.getElementById('liveIndicator'),
+    liveText: document.getElementById('liveText'),
+    selectModeBtn: document.getElementById('selectModeBtn'),
+    hiddenBtn: document.getElementById('hiddenBtn'),
+    railSessionsBtn: document.getElementById('railSessionsBtn'),
+    railUsageBtn: document.getElementById('railUsageBtn'),
+    hiddenCountBadge: document.getElementById('hiddenCountBadge'),
+    refreshBtn: document.getElementById('refreshBtn'),
+    searchInput: document.getElementById('searchInput'),
+    searchClearBtn: document.getElementById('searchClearBtn'),
+    searchKbd: document.getElementById('searchKbd'),
+    toolChips: document.getElementById('toolChips'),
+    quotaStrip: document.getElementById('quotaStrip'),
+    sessionList: document.getElementById('sessionList'),
+    bulkBar: document.getElementById('bulkBar'),
+    bulkCount: document.getElementById('bulkCount'),
+    bulkSelectAllBtn: document.getElementById('bulkSelectAllBtn'),
+    bulkCancelBtn: document.getElementById('bulkCancelBtn'),
+    bulkHideBtn: document.getElementById('bulkHideBtn'),
+    bulkDeleteBtn: document.getElementById('bulkDeleteBtn'),
+    sidebarSummary: document.getElementById('sidebarSummary'),
+    emptyStage: document.getElementById('emptyStage'),
+    emptyMenuBtn: document.getElementById('emptyMenuBtn'),
+    mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+    usageView: document.getElementById('usageView'),
+    usageInner: document.getElementById('usageInner'),
+    transcriptView: document.getElementById('transcriptView'),
+    transcriptTitle: document.getElementById('transcriptTitle'),
+    headerMetaRow: document.getElementById('headerMetaRow'),
+    telemetrySlot: document.getElementById('telemetrySlot'),
+    findInTranscriptBtn: document.getElementById('findInTranscriptBtn'),
+    hideSessionBtn: document.getElementById('hideSessionBtn'),
+    deleteSessionBtn: document.getElementById('deleteSessionBtn'),
+    deleteGroup: document.getElementById('deleteGroup'),
+    bulkReason: document.getElementById('bulkReason'),
+    copyMarkdownBtn: document.getElementById('copyMarkdownBtn'),
+    transferDropdown: document.getElementById('transferDropdown'),
+    transferBtn: document.getElementById('transferBtn'),
+    transferMenu: document.getElementById('transferMenu'),
+    resumeBtn: document.getElementById('resumeBtn'),
+    resumeBtnLabel: document.getElementById('resumeBtnLabel'),
+    moreDropdown: document.getElementById('moreDropdown'),
+    moreBtn: document.getElementById('moreBtn'),
+    moreMenu: document.getElementById('moreMenu'),
+    moreDeleteItem: document.getElementById('moreDeleteItem'),
+    transcriptFilterBar: document.getElementById('transcriptFilterBar'),
+    transcriptFilterInput: document.getElementById('transcriptFilterInput'),
+    transcriptFilterCount: document.getElementById('transcriptFilterCount'),
+    transcriptFilterClose: document.getElementById('transcriptFilterClose'),
+    transcriptScroll: document.getElementById('transcriptScroll'),
+    transcriptBody: document.getElementById('transcriptBody'),
+    scrollBottomBtn: document.getElementById('scrollBottomBtn'),
+    authOverlay: document.getElementById('authOverlay'),
+    authForm: document.getElementById('authForm'),
+    authTokenInput: document.getElementById('authTokenInput'),
+    authError: document.getElementById('authError'),
+    confirmDeleteModal: document.getElementById('confirmDeleteModal'),
+    confirmDeleteHeading: document.getElementById('confirmDeleteHeading'),
+    confirmDeleteDesc: document.getElementById('confirmDeleteDesc'),
+    confirmDeleteList: document.getElementById('confirmDeleteList'),
+    confirmDeleteNote: document.getElementById('confirmDeleteNote'),
+    confirmDeleteCloseBtn: document.getElementById('confirmDeleteCloseBtn'),
+    confirmDeleteCancelBtn: document.getElementById('confirmDeleteCancelBtn'),
+    confirmDeleteSubmitBtn: document.getElementById('confirmDeleteSubmitBtn'),
+    hiddenModal: document.getElementById('hiddenModal'),
+    hiddenModalCloseBtn: document.getElementById('hiddenModalCloseBtn'),
+    unhideAllBtn: document.getElementById('unhideAllBtn'),
+    hiddenToolChips: document.getElementById('hiddenToolChips'),
+    hiddenListContainer: document.getElementById('hiddenListContainer'),
+    toastStack: document.getElementById('toastStack')
+  };
+
+  // --- Security & Formatting Helpers ---
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // macOS temp roots (/var/folders, /tmp and their /private forms) read as "Temp folder · <last segment>".
+  function folderLabel(p) {
+    if (!/^(\/private)?\/(var\/folders|tmp)(\/|$)/.test(p || '')) return p || '';
+    return 'Temp folder \u00b7 ' + (p.split('/').filter(Boolean).pop() || '');
+  }
+
+  function safeUrl(raw) {
+    if (!raw) return null;
+    const trimmed = String(raw).trim();
+    if (!/^https?:\/\//i.test(trimmed)) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      return parsed.href;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  const TOOL_COLORS = {
+    claude: 'var(--tool-claude)',
+    codex: 'var(--tool-codex)',
+    gemini: 'var(--tool-gemini)',
+    openbot: 'var(--tool-openbot)',
+    copilot: 'var(--tool-copilot)',
+    opencode: 'var(--tool-opencode)',
+    qwen: 'var(--tool-qwen)',
+    ollama: 'var(--tool-ollama)',
+    cursor: 'var(--tool-cursor)',
+    pi: 'var(--tool-pi)',
+    hermes: 'var(--tool-hermes)',
+    goose: 'var(--tool-goose)'
+  };
+
+  function toolColor(toolId) {
+    return TOOL_COLORS[toolId] || 'var(--accent-lilac)';
+  }
+
+  const TOOL_ICON_CONFIG = {
+    claude: { single: 'claude' },
+    codex: { single: 'codex' },
+    gemini: { single: 'gemini' },
+    openbot: { dark: 'openbot-dark', light: 'openbot-light' },
+    copilot: { dark: 'copilot-dark', light: 'copilot-light' },
+    opencode: { dark: 'opencode-dark', light: 'opencode-light' },
+    qwen: { dark: 'qwen-dark', light: 'qwen-light' },
+    ollama: { dark: 'ollama-dark', light: 'ollama-light' },
+    cursor: { dark: 'cursor-dark', light: 'cursor-light' },
+    pi: { single: 'pi' },
+    hermes: { dark: 'hermes-dark', light: 'hermes-light' }
+  };
+
+  function toolIconSvg(toolId, size) {
+    const s = size || 14;
+    const cfg = TOOL_ICON_CONFIG[toolId];
+    if (cfg) {
+      if (cfg.single) {
+        return '<span class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
+          '<img class="tool-png" src="/icons/' + cfg.single + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+        '</span>';
+      }
+      return '<picture class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
+        '<source srcset="/icons/' + cfg.light + '.png" media="(prefers-color-scheme: light)">' +
+        '<img class="tool-png" src="/icons/' + cfg.dark + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+      '</picture>';
+    }
+    const c = toolColor(toolId);
+    const inner = toolId === 'goose'
+      ? '<circle cx="8" cy="8" r="5.2" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/>'
+      : '<circle cx="8" cy="8" r="4.5" fill="currentColor"/>';
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 16 16" style="color:' + c + ';flex-shrink:0;" aria-hidden="true">' + inner + '</svg>';
+  }
+
+  function claudeMascotSvg() {
+    return '<svg width="22" height="14" viewBox="0 0 11 7" shape-rendering="crispEdges" aria-hidden="true" style="flex-shrink:0;">' +
+      '<rect x="1" y="0" width="9" height="5" fill="#D97857"/>' +
+      '<rect x="0" y="2" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="10" y="2" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="2" y="5" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="4" y="5" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="6" y="5" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="8" y="5" width="1" height="2" fill="#D97857"/>' +
+      '<rect x="3" y="1" width="1" height="2" fill="#140F0F"/>' +
+      '<rect x="7" y="1" width="1" height="2" fill="#140F0F"/>' +
+      '</svg>';
+  }
+
+  function parseSessionDate(s) {
+    if (s && s.modifiedIso) {
+      const t = Date.parse(s.modifiedIso);
+      if (!Number.isNaN(t)) return new Date(t);
+    }
+    if (s && typeof s.modified === 'number' && s.modified > 0) {
+      return new Date(s.modified > 1e12 ? s.modified : s.modified * 1000);
+    }
+    return null;
+  }
+
+  function formatRelativeTime(date) {
+    if (!date) return '';
+    const now = Date.now();
+    const diffSec = Math.floor((now - date.getTime()) / 1000);
+    if (diffSec < 60) return 'now';
+    if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm';
+    if (diffSec < 86400) return Math.floor(diffSec / 3600) + 'h';
+    if (diffSec < 604800) return Math.floor(diffSec / 86400) + 'd';
+    const opts = date.getFullYear() === new Date().getFullYear()
+      ? { month: 'short', day: 'numeric' }
+      : { month: 'short', day: 'numeric', year: '2-digit' };
+    return date.toLocaleDateString(undefined, opts);
+  }
+
+  function formatFullDate(date) {
+    if (!date) return '';
+    return date.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+
+  function dateGroupFor(session) {
+    if (session.isPinned) return 'Pinned';
+    const d = parseSessionDate(session);
+    if (!d) return 'Earlier';
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startYesterday = startToday - 86400000;
+    const startWeek = startToday - 6 * 86400000;
+    const ts = d.getTime();
+    if (ts >= startToday) return 'Today';
+    if (ts >= startYesterday) return 'Yesterday';
+    if (ts >= startWeek) return 'This Week';
+    return 'Earlier';
+  }
+
+  // --- Safe Clipboard & Toasts ---
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function showToast(message, isError, action) {
+    const toast = document.createElement('div');
+    toast.className = 'toast' + (isError ? ' error' : '');
+    const icon = isError
+      ? '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--danger)" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11h.01"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--live-green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
+    toast.innerHTML = icon + '<span>' + escapeHtml(message) + '</span>';
+    if (action) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => { toast.remove(); action.onClick(); });
+      toast.appendChild(btn);
+    }
+    el.toastStack.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('leaving');
+      setTimeout(() => toast.remove(), 160);
+    }, action ? 6000 : (isError ? 4200 : 2500));
+  }
+
+  // Inline error block with Retry, shown in place of content that failed to load
+  function showErrorCard(container, title, message, onRetry) {
+    container.innerHTML =
+      '<div class="empty-card error-card" role="alert">' +
+        '<h3>' + escapeHtml(title) + '</h3>' +
+        '<p>' + escapeHtml(message) + '</p>' +
+        '<div><button type="button" class="btn error-card-retry">Retry</button></div>' +
+      '</div>';
+    container.querySelector('.error-card-retry').addEventListener('click', onRetry);
+  }
+
+  // --- Safe HTML-Escaped Markdown Renderer ---
+  function renderInlineMarkdown(escapedText) {
+    const slots = [];
+    const stash = (html) => {
+      const idx = slots.length;
+      slots.push(html);
+      return '\u0000SL' + idx + '\u0000';
+    };
+
+    let s = escapedText.replace(/`([^`\n]+)`/g, (_, code) => stash('<code>' + code + '</code>'));
+
+    // Markdown links [label](url) — text is already HTML-escaped so decode &amp; when validating URL
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label, rawHref) => {
+      const decodedHref = rawHref.replace(/&amp;/g, '&');
+      const href = safeUrl(decodedHref);
+      if (!href) return label + ' (' + rawHref + ')';
+      return stash('<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
+    });
+
+    // Bare http(s) URLs not already inside an anchor or code span
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)"']+)/g, (full, prefix, rawUrl) => {
+      let url = rawUrl;
+      let trailing = '';
+      while (/[.,;:!?)]$/.test(url)) {
+        trailing = url.slice(-1) + trailing;
+        url = url.slice(0, -1);
+      }
+      const decoded = url.replace(/&amp;/g, '&');
+      const href = safeUrl(decoded);
+      if (!href) return full;
+      return prefix + stash('<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + url + '</a>') + trailing;
+    });
+
+    // Bold, Italic, Strikethrough
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?=[^*\w]|$)/g, '$1<em>$2</em>');
+
+    // Restore stashed code & link tags (repeat once in case a link label contained inline code)
+    s = s.replace(/\u0000SL(\d+)\u0000/g, (_, idx) => slots[Number(idx)] || '');
+    s = s.replace(/\u0000SL(\d+)\u0000/g, (_, idx) => slots[Number(idx)] || '');
+    return s;
+  }
+
+  function renderMarkdown(rawText) {
+    if (!rawText) return '';
+    const text = String(rawText).replace(/\r\n/g, '\n');
+
+    // Extract fenced code blocks before escaping/parsing blocks
+    const fences = [];
+    const withTokens = text.replace(/```([^\n`]*)\n([\s\S]*?)```/g, (_, info, code) => {
+      const idx = fences.length;
+      const cleanCode = code.replace(/\n$/, '');
+      const blockId = state.codeBlockTexts.length;
+      state.codeBlockTexts.push(cleanCode);
+      const lang = (info || '').trim().split(/\s+/)[0];
+      const label = lang ? escapeHtml(lang) : 'code';
+      fences.push(
+        '<div class="code-block">' +
+          '<div class="code-header">' +
+            '<span>' + label + '</span>' +
+            '<button type="button" class="code-copy-btn" data-code-idx="' + blockId + '">Copy</button>' +
+          '</div>' +
+          '<pre><code>' + escapeHtml(cleanCode) + '</code></pre>' +
+        '</div>'
+      );
+      return '\n\u0000CB' + idx + '\u0000\n';
+    });
+
+    const lines = withTokens.split('\n');
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        i++;
+        continue;
+      }
+
+      // Code block placeholder
+      const cbMatch = trimmed.match(/^\u0000CB(\d+)\u0000$/);
+      if (cbMatch) {
+        out.push(fences[Number(cbMatch[1])] || '');
+        i++;
+        continue;
+      }
+
+      // Headings
+      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const level = hMatch[1].length;
+        out.push('<h' + level + '>' + renderInlineMarkdown(escapeHtml(hMatch[2].trim())) + '</h' + level + '>');
+        i++;
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^([-*_])\1{2,}$/.test(trimmed)) {
+        out.push('<hr>');
+        i++;
+        continue;
+      }
+
+      // Blockquote
+      if (/^>\s?/.test(trimmed)) {
+        const qLines = [];
+        while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+          qLines.push(lines[i].trim().replace(/^>\s?/, ''));
+          i++;
+        }
+        out.push('<blockquote>' + qLines.map(l => renderInlineMarkdown(escapeHtml(l))).join('<br>') + '</blockquote>');
+        continue;
+      }
+
+      // Pipe table
+      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+        const parseRow = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        const headers = parseRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        let tbl = '<div class="table-wrap"><table><thead><tr>';
+        for (const h of headers) tbl += '<th>' + renderInlineMarkdown(escapeHtml(h)) + '</th>';
+        tbl += '</tr></thead><tbody>';
+        for (const row of rows) {
+          tbl += '<tr>';
+          for (let c = 0; c < headers.length; c++) {
+            tbl += '<td>' + renderInlineMarkdown(escapeHtml(row[c] || '')) + '</td>';
+          }
+          tbl += '</tr>';
+        }
+        tbl += '</tbody></table></div>';
+        out.push(tbl);
+        continue;
+      }
+
+      // Unordered list
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
+          i++;
+        }
+        out.push('<ul>' + items.map(it => '<li>' + renderInlineMarkdown(escapeHtml(it)) + '</li>').join('') + '</ul>');
+        continue;
+      }
+
+      // Ordered list
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
+          i++;
+        }
+        out.push('<ol>' + items.map(it => '<li>' + renderInlineMarkdown(escapeHtml(it)) + '</li>').join('') + '</ol>');
+        continue;
+      }
+
+      // Paragraph
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() !== '' &&
+        !/^\u0000CB\d+\u0000$/.test(lines[i].trim()) &&
+        !/^#{1,4}\s+/.test(lines[i]) &&
+        !/^([-*_])\1{2,}$/.test(lines[i].trim()) &&
+        !/^>\s?/.test(lines[i].trim()) &&
+        !/^\s*[-*+]\s+/.test(lines[i]) &&
+        !/^\s*\d+\.\s+/.test(lines[i])
+      ) {
+        pLines.push(lines[i]);
+        i++;
+      }
+      out.push('<p>' + pLines.map(l => renderInlineMarkdown(escapeHtml(l))).join('<br>') + '</p>');
+    }
+
+    return out.join('');
+  }
+
+  function highlightSnippet(snippet, query) {
+    const escaped = escapeHtml(snippet || '');
+    const q = (query || '').trim();
+    if (!q) return escaped;
+    const escapedQ = escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    try {
+      return escaped.replace(new RegExp('(' + escapedQ + ')', 'gi'), '<mark>$1</mark>');
+    } catch (_) {
+      return escaped;
+    }
+  }
+
+  // --- API Client ---
+  function showAuthOverlay(errorMsg) {
+    closeEventSource();
+    setLiveStatus('offline');
+    if (errorMsg) {
+      el.authError.textContent = errorMsg;
+      el.authError.hidden = false;
+    } else {
+      el.authError.hidden = true;
+    }
+    el.authOverlay.hidden = false;
+    setTimeout(() => el.authTokenInput.focus(), 40);
+  }
+
+  function hideAuthOverlay() {
+    el.authOverlay.hidden = true;
+    el.authError.hidden = true;
+  }
+
+  async function apiFetch(path, options) {
+    if (!authToken) {
+      showAuthOverlay();
+      throw new Error('Missing auth token');
+    }
+    const opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({
+      'Authorization': 'Bearer ' + authToken
+    }, opts.headers || {});
+
+    const res = await fetch(path, opts);
+    if (res.status === 401) {
+      authToken = '';
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      showAuthOverlay('Session token was rejected (401 Unauthorized). Open the URL printed by `sessionmem serve` or enter the current token.');
+      throw new Error('Unauthorized');
+    }
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (!res.ok) {
+      const msg = (data && data.error) ? data.error : ('Request failed (' + res.status + ')');
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  // --- Live SSE Updates ---
+  function setLiveStatus(status) {
+    state.sseStatus = status;
+    el.liveIndicator.classList.remove('connected', 'reconnecting');
+    if (status === 'connected') {
+      el.liveIndicator.classList.add('connected');
+      el.liveText.textContent = 'Live';
+      el.liveIndicator.title = 'Connected to live session updates';
+    } else if (status === 'reconnecting') {
+      el.liveIndicator.classList.add('reconnecting');
+      el.liveText.textContent = 'Live';
+      el.liveIndicator.title = 'Reconnecting to live session updates';
+    } else {
+      el.liveText.textContent = 'Paused';
+      el.liveIndicator.title = 'Live updates disconnected';
+    }
+  }
+
+  function closeEventSource() {
+    if (state.eventSource) {
+      try { state.eventSource.close(); } catch (_) {}
+      state.eventSource = null;
+    }
+  }
+
+  let sseRefreshTimer = null;
+  function connectEventSource() {
+    closeEventSource();
+    if (!authToken || typeof EventSource === 'undefined') return;
+    setLiveStatus('reconnecting');
+
+    const url = '/api/events?token=' + encodeURIComponent(authToken);
+    const es = new EventSource(url);
+    state.eventSource = es;
+
+    es.onopen = () => {
+      setLiveStatus('connected');
+    };
+
+    let pendingVisibilityRefresh = false;
+
+    es.addEventListener('sessions_changed', () => {
+      if (document.hidden) {
+        pendingVisibilityRefresh = true;
+        return;
+      }
+      clearTimeout(sseRefreshTimer);
+      sseRefreshTimer = setTimeout(() => {
+        refreshAllSilently();
+      }, 1500);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && pendingVisibilityRefresh) {
+        pendingVisibilityRefresh = false;
+        refreshAllSilently();
+      }
+    });
+
+    es.onerror = () => {
+      if (!authToken) {
+        closeEventSource();
+        setLiveStatus('offline');
+        return;
+      }
+      if (es.readyState === EventSource.CLOSED) {
+        setLiveStatus('offline');
+      } else {
+        setLiveStatus('reconnecting');
+      }
+    };
+  }
+
+  // --- Data Loading ---
+  async function loadMoreSearch(btn) {
+    const q = state.searchQuery.trim();
+    if (!q || !Array.isArray(state.searchHits)) return;
+    btn.disabled = true;
+    const seq = ++state.searchSeq;
+    const searchParams = new URLSearchParams({ q: q, limit: '25', offset: String(state.searchHits.length) });
+    if (state.selectedTool) searchParams.set('tool', state.selectedTool);
+    try {
+      const res = await apiFetch('/api/search?' + searchParams.toString());
+      if (seq !== state.searchSeq || state.searchQuery.trim() !== q || !Array.isArray(state.searchHits)) {
+        renderSessionList(); // a newer search replaced this page
+        return;
+      }
+      state.searchHits = state.searchHits.concat(Array.isArray(res.hits) ? res.hits : []);
+      state.searchTotal = typeof res.total === 'number' ? res.total : state.searchHits.length;
+      renderSessionList();
+    } catch (_) {
+      btn.disabled = false;
+      showToast('Could not load more results');
+    }
+  }
+
+  async function loadSessions(opts) {
+    const silent = !!(opts && opts.silent);
+    const q = state.searchQuery.trim();
+
+    if (!silent) {
+      state.loadingList = true;
+      el.refreshBtn.classList.add('spinning');
+      if (state.sessions.length === 0 && !state.searchHits) {
+        renderSidebarSkeleton();
+      }
+    }
+
+    try {
+      if (q) {
+        // Silent live refreshes keep the pages already loaded by Load more (server caps limit at 100).
+        const loaded = silent && Array.isArray(state.searchHits) ? state.searchHits.length : 0;
+        const seq = ++state.searchSeq;
+        const searchParams = new URLSearchParams({ q: q, limit: String(Math.min(100, Math.max(25, loaded))) });
+        if (state.selectedTool) searchParams.set('tool', state.selectedTool);
+        const [searchRes, toolsRes] = await Promise.all([
+          apiFetch('/api/search?' + searchParams.toString()),
+          state.tools.length === 0 ? apiFetch('/api/sessions?limit=1') : Promise.resolve(null)
+        ]);
+        if (toolsRes && Array.isArray(toolsRes.tools)) {
+          state.tools = toolsRes.tools;
+          state.totalSessionCount = toolsRes.tools.reduce((acc, t) => acc + (t.count || 0), 0);
+          if (typeof toolsRes.hiddenCount === 'number') state.hiddenCount = toolsRes.hiddenCount;
+          if (typeof toolsRes.deleteMovesToTrash === 'boolean') state.deleteMovesToTrash = toolsRes.deleteMovesToTrash;
+        }
+        if (seq === state.searchSeq) { // drop responses overtaken by a newer search or Load more
+          state.searchHits = Array.isArray(searchRes.hits) ? searchRes.hits : [];
+          state.searchTotal = typeof searchRes.total === 'number' ? searchRes.total : state.searchHits.length;
+        }
+      } else {
+        state.searchHits = null;
+        const params = new URLSearchParams({ limit: '100' });
+        if (state.selectedTool) params.set('tool', state.selectedTool);
+        const data = await apiFetch('/api/sessions?' + params.toString());
+        state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        if (typeof data.hiddenCount === 'number') state.hiddenCount = data.hiddenCount;
+        if (typeof data.deleteMovesToTrash === 'boolean') state.deleteMovesToTrash = data.deleteMovesToTrash;
+        if (Array.isArray(data.tools)) {
+          state.tools = data.tools;
+          state.totalSessionCount = data.tools.reduce((acc, t) => acc + (t.count || 0), 0);
+        }
+      }
+
+      // Prune bulk selection to currently available sessions
+      const validIds = new Set((q && Array.isArray(state.searchHits) ? state.searchHits : state.sessions).map(x => x.id));
+      for (const bid of Array.from(state.bulkSelected)) {
+        if (!validIds.has(bid)) state.bulkSelected.delete(bid);
+      }
+
+      updateHiddenBadge();
+      renderToolChips();
+      renderSessionList();
+      updateBulkBar();
+
+      // Auto-select first session on initial load if none selected
+      if (!state.selectedId && !q && state.sessions.length > 0 && window.innerWidth > 860) {
+        selectSession(state.sessions[0].id);
+      }
+    } catch (err) {
+      if (err.message !== 'Unauthorized' && err.message !== 'Missing auth token' && !silent) {
+        if (state.sessions.length === 0 && !state.searchHits) {
+          showErrorCard(el.sessionList, "Couldn't load sessions", 'SessionMem could not reach the local server. Check that sessionmem serve is still running.', () => loadSessions());
+        } else {
+          showToast(err.message || 'Failed to load sessions', true);
+        }
+      }
+    } finally {
+      state.loadingList = false;
+      el.refreshBtn.classList.remove('spinning');
+    }
+  }
+
+  async function selectSession(id, opts) {
+    if (!id) return;
+    const silent = !!(opts && opts.silent);
+    const matchedIndex = (opts && typeof opts.matchedIndex === 'number') ? opts.matchedIndex : null;
+    const isSameSession = state.selectedId === id;
+
+    state.selectedId = id;
+    if (!silent) {
+      state.usageOpen = false;
+      el.usageView.style.display = 'none';
+      renderQuotaStrip();
+    }
+    if (!isSameSession) {
+      state.showInjected = false;
+      state.transcriptFilter = '';
+      state.transcriptFilterOpen = false;
+      el.transcriptFilterBar.hidden = true;
+      el.transcriptFilterInput.value = '';
+      el.findInTranscriptBtn.classList.remove('active');
+    }
+    state.pendingScrollIndex = matchedIndex;
+    closeTransferMenu();
+    if (!silent) closeMobileSidebar();
+    updateSelectedRowHighlight();
+
+    const seq = ++state.activeRequestSeq;
+    if (!silent) {
+      state.loadingDetail = true;
+      el.emptyStage.style.display = 'none';
+      el.transcriptView.style.display = 'flex';
+      if (!isSameSession) {
+        el.transcriptTitle.textContent = 'Loading…';
+        el.headerMetaRow.innerHTML = '';
+        el.telemetrySlot.innerHTML = '';
+        el.transcriptBody.innerHTML = '<div class="skeleton-row"><div class="skeleton-bar" style="width:65%;"></div><div class="skeleton-bar" style="width:92%;"></div><div class="skeleton-bar" style="width:78%;"></div></div>';
+      }
+    }
+
+    try {
+      const data = await apiFetch('/api/sessions/' + encodeURIComponent(id));
+      if (seq !== state.activeRequestSeq) return;
+      const nextSession = data && data.session ? data.session : null;
+      if (!nextSession) return;
+
+      const scrollEl = el.transcriptScroll;
+      const prevScrollTop = scrollEl.scrollTop;
+      const wasNearBottom = (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) < 80;
+
+      // Avoid full re-render on silent SSE refresh if nothing changed
+      if (silent && isSameSession && state.activeSession) {
+        const prev = state.activeSession;
+        const prevMsgs = prev.messages || [];
+        const nextMsgs = nextSession.messages || [];
+        const unchanged =
+          prev.title === nextSession.title &&
+          prev.modifiedIso === nextSession.modifiedIso &&
+          prevMsgs.length === nextMsgs.length &&
+          (prevMsgs.length === 0 || prevMsgs[prevMsgs.length - 1].text === nextMsgs[nextMsgs.length - 1].text) &&
+          JSON.stringify(prev.telemetry || null) === JSON.stringify(nextSession.telemetry || null);
+        if (unchanged) return;
+      }
+
+      state.activeSession = nextSession;
+      renderTranscript();
+
+      if (typeof state.pendingScrollIndex === 'number') {
+        scrollToMessageIndex(state.pendingScrollIndex);
+        state.pendingScrollIndex = null;
+      } else if (silent && isSameSession) {
+        if (wasNearBottom) {
+          scrollEl.scrollTop = scrollEl.scrollHeight;
+        } else {
+          scrollEl.scrollTop = prevScrollTop;
+        }
+      } else {
+        scrollEl.scrollTop = 0;
+      }
+      updateScrollBottomButton();
+    } catch (err) {
+      if (seq !== state.activeRequestSeq) return;
+      if (err.status === 404) {
+        state.activeSession = null;
+        state.selectedId = null;
+        el.transcriptView.style.display = 'none';
+        el.emptyStage.style.display = 'flex';
+        if (!silent) showToast('Session no longer available', true);
+      } else if (err.message !== 'Unauthorized' && err.message !== 'Missing auth token' && !silent) {
+        if (isSameSession && state.activeSession) {
+          showToast(err.message || 'Failed to load transcript', true);
+        } else {
+          const listed = state.sessions.find(s => s.id === id);
+          el.transcriptTitle.textContent = (listed && listed.title) || 'Session';
+          showErrorCard(el.transcriptBody, "Couldn't load this transcript", 'SessionMem could not read this session. Check that sessionmem serve is still running.', () => selectSession(id));
+        }
+      }
+    } finally {
+      if (seq === state.activeRequestSeq) state.loadingDetail = false;
+    }
+  }
+
+  async function refreshAllSilently() {
+    if (!authToken) return;
+    await Promise.all([
+      loadSessions({ silent: true }),
+      loadQuotas({ silent: true })
+    ]);
+    if (state.selectedId) {
+      await selectSession(state.selectedId, { silent: true });
+    }
+    if (!el.hiddenModal.hidden) {
+      await loadHiddenSessions({ silent: true });
+    }
+    if (state.usageOpen) {
+      await loadUsageAnalytics({ silent: true });
+    }
+  }
+
+  async function loadQuotas() {
+    try {
+      const data = await apiFetch('/api/quotas');
+      state.quotas = Array.isArray(data && data.quotas) ? data.quotas : [];
+      state.quotasAt = Date.now();
+      renderQuotaStrip();
+    } catch (err) {
+      // Keep the last good rings; re-render so their "updated N min ago" text ages
+      renderQuotaStrip();
+    }
+  }
+
+  function quotaColorFor(pct) {
+    if (pct === null || pct === undefined || Number.isNaN(pct)) return 'rgba(255,255,255,0.16)';
+    if (pct >= 40) return '#2BD96B';
+    if (pct >= 15) return '#F5A623';
+    return '#FD2F3B';
+  }
+
+  function quotaClassFor(pct) {
+    if (pct === null || pct === undefined || Number.isNaN(pct)) return '';
+    if (pct >= 40) return 'ok';
+    if (pct >= 15) return 'warn';
+    return 'low';
+  }
+
+  function syncRailActive() {
+    const sessionsActive = !state.usageOpen;
+    const usageActive = !!state.usageOpen;
+    el.railSessionsBtn.classList.toggle('active', sessionsActive);
+    el.railSessionsBtn.setAttribute('aria-current', sessionsActive ? 'page' : 'false');
+    el.railUsageBtn.classList.toggle('active', usageActive);
+    el.railUsageBtn.setAttribute('aria-current', usageActive ? 'page' : 'false');
+  }
+
+  // One agent filter shared by the Sessions list, tool chips, rail rings and Usage view
+  function setAgentFilter(tool) {
+    state.selectedTool = tool;
+    renderToolChips();
+    renderQuotaStrip();
+    loadSessions();
+    if (state.usageOpen) loadUsageAnalytics();
+  }
+
+  function renderQuotaStrip() {
+    syncRailActive();
+    const list = state.quotas || [];
+    if (list.length === 0) {
+      el.quotaStrip.hidden = true;
+      el.quotaStrip.innerHTML = '';
+      return;
+    }
+
+    const rOuter = 18;
+    const rInner = 13;
+    const cOuter = 2 * Math.PI * rOuter;
+    const cInner = 2 * Math.PI * rInner;
+
+    const parts = [];
+    for (const q of list) {
+      const daily = q.dailyWindow || null;
+      const weekly = q.weeklyWindow || null;
+      const isQuota = q.kind === 'quota' || q.kind === 'local';
+      const dRem = daily && typeof daily.remainingPercent === 'number' ? Math.max(0, Math.min(100, daily.remainingPercent)) : null;
+      const wRem = weekly && typeof weekly.remainingPercent === 'number' ? Math.max(0, Math.min(100, weekly.remainingPercent)) : null;
+
+      // For non-quota agents (activity-only), draw subtle activity arcs proportional to 24h/7d sessions
+      const dSess = typeof q.dailySessions === 'number' ? q.dailySessions : 0;
+      const wSess = typeof q.weeklySessions === 'number' ? q.weeklySessions : 0;
+      const actOuterPct = !isQuota && wSess > 0 ? Math.min(100, Math.max(12, wSess * 10)) : null;
+      const actInnerPct = !isQuota && dSess > 0 ? Math.min(100, Math.max(12, dSess * 20)) : null;
+
+      const outerPct = isQuota ? wRem : actOuterPct;
+      const innerPct = isQuota ? dRem : actInnerPct;
+      const outerStroke = isQuota ? quotaColorFor(wRem) : toolColor(q.tool);
+      const innerStroke = isQuota ? quotaColorFor(dRem) : toolColor(q.tool);
+
+      const outerArc = outerPct !== null
+        ? '<circle class="quota-ring-arc" cx="21" cy="21" r="' + rOuter + '" stroke-width="3.2" stroke="' + outerStroke + '" stroke-dasharray="' + cOuter.toFixed(2) + '" stroke-dashoffset="' + (cOuter * (1 - outerPct / 100)).toFixed(2) + '"' + (isQuota ? '' : ' opacity="0.55"') + '/>'
+        : '';
+      const innerArc = innerPct !== null
+        ? '<circle class="quota-ring-arc" cx="21" cy="21" r="' + rInner + '" stroke-width="3.2" stroke="' + innerStroke + '" stroke-dasharray="' + cInner.toFixed(2) + '" stroke-dashoffset="' + (cInner * (1 - innerPct / 100)).toFixed(2) + '"' + (isQuota ? '' : ' opacity="0.85"') + '/>'
+        : '';
+
+      // Outer ring = weekly window, inner ring = daily window (activity rings use 7 days / 24 hours)
+      const longWin = l => ({ '5h': '5 hours', '7d': '7 days', '24h': '24 hours' })[l] || l;
+      const tipLines = [q.toolName + (q.planType ? ' (' + q.planType + ')' : '')];
+      if (q.kind !== 'local') {
+        tipLines.push('outer ' + (weekly ? longWin(weekly.label) : '7 days') + ' · inner ' + (daily ? longWin(daily.label) : '24 hours'));
+      }
+      const ageMin = Math.floor((Date.now() - state.quotasAt) / 60000);
+      const freshness = ageMin < 1 ? 'updated just now' : 'updated ' + ageMin + ' min ago';
+      if (q.kind === 'local') {
+        tipLines.push('Local runtime · Unlimited quota');
+        tipLines.push('Activity: ' + dSess + ' today · ' + wSess + ' this week');
+      } else if (isQuota) {
+        if (daily) {
+          tipLines.push((daily.label || '5h') + ' (daily): ' + Math.round(dRem) + '% left' + (daily.resetsInText ? ' · resets in ' + daily.resetsInText : ''));
+        }
+        if (weekly) {
+          tipLines.push((weekly.label || '7d') + ' (weekly): ' + Math.round(wRem) + '% left' + (weekly.resetsInText ? ' · resets in ' + weekly.resetsInText : ''));
+        }
+        if (dSess > 0 || wSess > 0) {
+          tipLines.push('Sessions: ' + dSess + ' today · ' + wSess + ' this week');
+        }
+        if (!q.available && q.hint) {
+          tipLines.push(q.hint);
+        }
+      } else {
+        tipLines.push('24h: ' + dSess + ' session' + (dSess === 1 ? '' : 's') + ' · 7d: ' + wSess + ' session' + (wSess === 1 ? '' : 's'));
+        if (q.hint) tipLines.push(q.hint);
+      }
+
+      tipLines.push(freshness);
+
+      // Rail label: lowest remaining % for quota agents; no fake % for local or activity-only rings
+      let valHtml;
+      if (q.kind === 'local') {
+        valHtml = '<span class="quota-val">local</span>';
+      } else if (isQuota) {
+        const lowRem = [dRem, wRem].filter(v => v !== null);
+        const low = lowRem.length > 0 ? Math.min(...lowRem) : null;
+        valHtml = low === null
+          ? '<span class="quota-val">—</span>'
+          : '<span class="quota-val ' + quotaClassFor(low) + '">' + Math.round(low) + '%</span>';
+      } else {
+        valHtml = '<span class="quota-val">24h: ' + dSess + '</span>';
+      }
+      const tipText = tipLines.join('\n');
+
+      const active = state.selectedTool === q.tool;
+
+      parts.push(
+        '<button type="button" class="quota-card' + (active ? ' active' : '') + '" data-quota-tool="' + escapeHtml(q.tool) + '" aria-label="' + escapeHtml(tipText) + '" aria-pressed="' + active + '" title="' + escapeHtml(tipText) + '">' +
+          '<div class="quota-ring-box">' +
+            '<svg class="quota-ring-svg" viewBox="0 0 42 42" aria-hidden="true">' +
+              '<circle class="quota-ring-track" cx="21" cy="21" r="' + rOuter + '" stroke-width="3.2"/>' +
+              outerArc +
+              '<circle class="quota-ring-track" cx="21" cy="21" r="' + rInner + '" stroke-width="3.2"/>' +
+              innerArc +
+            '</svg>' +
+            '<div class="quota-ring-center">' + toolIconSvg(q.tool, 15) + '</div>' +
+          '</div>' +
+          '<div class="quota-meta">' +
+            '<div class="quota-compact-vals">' + valHtml + '</div>' +
+          '</div>' +
+        '</button>'
+      );
+    }
+
+    el.quotaStrip.innerHTML = parts.join('');
+    el.quotaStrip.hidden = false;
+  }
+
+  function updateHiddenBadge() {
+    if (state.hiddenCount > 0) {
+      el.hiddenCountBadge.textContent = state.hiddenCount > 99 ? '99+' : String(state.hiddenCount);
+      el.hiddenCountBadge.hidden = false;
+      el.hiddenBtn.title = 'Hidden sessions (' + state.hiddenCount + ')';
+    } else {
+      el.hiddenCountBadge.hidden = true;
+      el.hiddenBtn.title = 'Hidden sessions';
+    }
+  }
+
+  function lookupSessionSummary(id) {
+    const found = (state.sessions || []).find(s => s.id === id);
+    if (found) return found;
+    if (Array.isArray(state.searchHits)) {
+      const hit = state.searchHits.find(h => h.id === id);
+      if (hit) return hit;
+    }
+    if (state.activeSession && state.activeSession.id === id) return state.activeSession;
+    return null;
+  }
+
+  function setBulkMode(enabled) {
+    state.bulkMode = !!enabled;
+    if (!state.bulkMode) {
+      state.bulkSelected.clear();
+      state.lastBulkAnchorId = null;
+    }
+    el.selectModeBtn.classList.toggle('active', state.bulkMode);
+    el.selectModeBtn.setAttribute('aria-pressed', state.bulkMode ? 'true' : 'false');
+    renderSessionList();
+    updateBulkBar();
+  }
+
+  // Visible text, title and aria-label always match for bulk buttons.
+  function setButtonLabel(btn, text) {
+    btn.textContent = text;
+    btn.title = text;
+    btn.setAttribute('aria-label', text);
+  }
+
+  function trashLabel() {
+    return state.deleteMovesToTrash ? 'Move to Trash' : 'Delete permanently';
+  }
+
+  function updateBulkBar() {
+    el.bulkBar.hidden = !state.bulkMode;
+    if (!state.bulkMode) return;
+    const count = state.bulkSelected.size;
+    el.bulkCount.textContent = count + ' selected';
+    const allSelected = state.lastVisibleIds.length > 0 && state.lastVisibleIds.every(id => state.bulkSelected.has(id));
+    el.bulkSelectAllBtn.textContent = allSelected ? 'Clear' : 'Select All';
+
+    let deletableCount = 0;
+    for (const id of state.bulkSelected) {
+      const s = lookupSessionSummary(id);
+      if (!s || s.canDelete !== false) deletableCount++;
+    }
+    const hideOnlyCount = count - deletableCount;
+    setButtonLabel(el.bulkHideBtn, count > 0 ? ('Hide (' + count + ')') : 'Hide');
+    el.bulkHideBtn.disabled = count === 0;
+    setButtonLabel(el.bulkDeleteBtn, deletableCount > 0 ? (trashLabel() + ' (' + deletableCount + ')') : trashLabel());
+    el.bulkDeleteBtn.disabled = deletableCount === 0;
+    el.bulkReason.hidden = hideOnlyCount === 0;
+    el.bulkReason.textContent = hideOnlyCount + ' shared-database session' + (hideOnlyCount === 1 ? '' : 's') + ' can only be hidden';
+  }
+
+  function renderBulkCheckHtml(isChecked) {
+    if (!state.bulkMode) return '';
+    return '<span class="bulk-check" aria-hidden="true">' +
+      (isChecked ? '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3 3 6.6-6.6"/></svg>' : '') +
+      '</span>';
+  }
+
+  // --- Rendering: Sidebar ---
+  function renderSidebarSkeleton() {
+    el.sessionList.innerHTML = Array.from({ length: 6 }, () =>
+      '<div class="skeleton-row"><div class="skeleton-bar" style="width:76%;"></div><div class="skeleton-bar" style="width:48%;height:9px;"></div></div>'
+    ).join('');
+  }
+
+  function renderToolChips() {
+    const tools = state.tools || [];
+    const total = state.totalSessionCount || tools.reduce((a, t) => a + (t.count || 0), 0);
+    const parts = [];
+    parts.push(
+      '<button type="button" class="tool-chip' + (state.selectedTool === '' ? ' active' : '') + '" data-tool="" aria-pressed="' + (state.selectedTool === '') + '">' +
+        '<span>All</span>' +
+        '<span class="chip-count">' + total + '</span>' +
+      '</button>'
+    );
+    for (const t of tools) {
+      if (!t.count && state.selectedTool !== t.id) continue;
+      const active = state.selectedTool === t.id;
+      parts.push(
+        '<button type="button" class="tool-chip' + (active ? ' active' : '') + '" data-tool="' + escapeHtml(t.id) + '" aria-pressed="' + active + '">' +
+          toolIconSvg(t.id, 13) +
+          '<span>' + escapeHtml(t.name || t.id) + '</span>' +
+          '<span class="chip-count">' + (t.count || 0) + '</span>' +
+        '</button>'
+      );
+    }
+    el.toolChips.innerHTML = parts.join('');
+  }
+
+  function renderSessionList() {
+    const q = state.searchQuery.trim();
+    state.lastVisibleIds = [];
+
+    if (q && Array.isArray(state.searchHits)) {
+      const hits = state.searchHits;
+      const total = Math.max(state.searchTotal || 0, hits.length);
+      el.sidebarSummary.textContent = hits.length < total
+        ? 'Showing ' + hits.length + ' of ' + total
+        : hits.length + ' search match' + (hits.length === 1 ? '' : 'es');
+      if (hits.length === 0) {
+        el.sessionList.innerHTML =
+          '<div class="sidebar-empty">' +
+            '<span>No matches for “' + escapeHtml(q) + '”</span>' +
+            '<button type="button" class="btn" id="clearSearchInlineBtn" style="height:26px;font-size:11.5px;">Clear Search</button>' +
+          '</div>';
+        const clearBtn = document.getElementById('clearSearchInlineBtn');
+        if (clearBtn) clearBtn.addEventListener('click', clearSearch);
+        return;
+      }
+
+      let html = '<div class="group-header"><span class="group-header-left">Search Results</span><span class="group-count">' + hits.length + '</span></div>';
+      for (const hit of hits) {
+        state.lastVisibleIds.push(hit.id);
+        const selected = !state.bulkMode && hit.id === state.selectedId;
+        const checked = state.bulkMode && state.bulkSelected.has(hit.id);
+        const dt = parseSessionDate(hit);
+        const matchedIdxAttr = typeof hit.matchedIndex === 'number' ? ' data-matched-index="' + hit.matchedIndex + '"' : '';
+        html +=
+          '<button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(hit.id) + '"' + matchedIdxAttr + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
+            renderBulkCheckHtml(checked) +
+            '<div class="session-item-body">' +
+              '<div class="session-row-top">' +
+                '<span class="session-title">' + escapeHtml(hit.title || 'Untitled session') + '</span>' +
+                '<span class="session-time">' + escapeHtml(formatRelativeTime(dt)) + '</span>' +
+              '</div>' +
+              '<div class="session-row-meta">' +
+                '<span class="tool-mini-badge" style="color:' + toolColor(hit.tool) + ';">' + toolIconSvg(hit.tool, 12) + escapeHtml(hit.toolName || hit.tool) + '</span>' +
+                (hit.cwdShort ? '<span class="session-cwd" title="' + escapeHtml(hit.cwdShort) + '">' + escapeHtml(folderLabel(hit.cwdShort)) + '</span>' : '') +
+                (hit.messageCount ? '<span class="session-msgs">' + hit.messageCount + '</span>' : '') +
+              '</div>' +
+              (hit.snippet ? '<div class="search-snippet">' + highlightSnippet(hit.snippet, q) + '</div>' : '') +
+            '</div>' +
+          '</button>';
+      }
+      if (hits.length < total) {
+        html += '<div style="padding:8px 10px;text-align:center;"><button type="button" class="btn" id="loadMoreSearchBtn" style="height:26px;font-size:11.5px;">Load more</button></div>';
+      }
+      el.sessionList.innerHTML = html;
+      const loadMoreBtn = document.getElementById('loadMoreSearchBtn');
+      if (loadMoreBtn) loadMoreBtn.addEventListener('click', () => loadMoreSearch(loadMoreBtn));
+      return;
+    }
+
+    const sessions = state.sessions || [];
+    el.sidebarSummary.textContent = sessions.length + ' session' + (sessions.length === 1 ? '' : 's');
+
+    if (sessions.length === 0) {
+      el.sessionList.innerHTML =
+        '<div class="sidebar-empty">' +
+          '<span>No sessions found' + (state.selectedTool ? ' for this tool' : '') + '.</span>' +
+          (state.selectedTool ? '<button type="button" class="btn" id="resetToolBtn" style="height:26px;font-size:11.5px;">Show All Tools</button>' : '') +
+        '</div>';
+      const resetBtn = document.getElementById('resetToolBtn');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => setAgentFilter(''));
+      }
+      return;
+    }
+
+    const groupOrder = ['Pinned', 'Today', 'Yesterday', 'This Week', 'Earlier'];
+    const groups = new Map();
+    for (const g of groupOrder) groups.set(g, []);
+    for (const s of sessions) {
+      const g = dateGroupFor(s);
+      groups.get(g).push(s);
+    }
+
+    const pinSvg = '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.8 1.6l4.6 4.6-1.2 1.2-1.4-.4-2.5 2.5.4 2.8-1.2 1.2-2.7-2.7-3.4 3.4-1-1 3.4-3.4-2.7-2.7 1.2-1.2 2.8.4 2.5-2.5-.4-1.4 1.2-1.2z"/></svg>';
+    let html = '';
+    for (const name of groupOrder) {
+      const items = groups.get(name);
+      if (!items || items.length === 0) continue;
+      html +=
+        '<div class="group-header">' +
+          '<span class="group-header-left">' + (name === 'Pinned' ? pinSvg : '') + escapeHtml(name) + '</span>' +
+          '<span class="group-count">' + items.length + '</span>' +
+        '</div>';
+
+      for (const s of items) {
+        state.lastVisibleIds.push(s.id);
+        const selected = !state.bulkMode && s.id === state.selectedId;
+        const checked = state.bulkMode && state.bulkSelected.has(s.id);
+        const dt = parseSessionDate(s);
+        html +=
+          '<button type="button" class="session-item' + (state.bulkMode ? ' has-checkbox' : '') + (selected ? ' selected' : '') + (checked ? ' bulk-checked' : '') + '" data-session-id="' + escapeHtml(s.id) + '"' + (state.bulkMode ? ' aria-pressed="' + checked + '"' : (selected ? ' aria-current="true"' : '')) + '>' +
+            renderBulkCheckHtml(checked) +
+            '<div class="session-item-body">' +
+              '<div class="session-row-top">' +
+                '<span class="session-title">' + escapeHtml(s.title || 'Untitled session') + '</span>' +
+                '<span class="session-time">' + escapeHtml(formatRelativeTime(dt)) + '</span>' +
+              '</div>' +
+              '<div class="session-row-meta">' +
+                '<span class="tool-mini-badge" style="color:' + toolColor(s.tool) + ';">' + toolIconSvg(s.tool, 12) + escapeHtml(s.toolName || s.tool) + '</span>' +
+                (s.cwdShort ? '<span class="session-cwd" title="' + escapeHtml(s.cwdShort) + '">' + escapeHtml(folderLabel(s.cwdShort)) + '</span>' : '') +
+                (s.messageCount ? '<span class="session-msgs">' + s.messageCount + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</button>';
+      }
+    }
+    el.sessionList.innerHTML = html;
+  }
+
+  function updateSelectedRowHighlight() {
+    const items = el.sessionList.querySelectorAll('.session-item');
+    items.forEach(node => {
+      const match = node.getAttribute('data-session-id') === state.selectedId;
+      node.classList.toggle('selected', match);
+      if (match) node.setAttribute('aria-current', 'true'); else node.removeAttribute('aria-current');
+    });
+  }
+
+  // --- Rendering: Transcript ---
+  function renderTranscript() {
+    const s = state.activeSession;
+    if (!s) return;
+
+    // A silent SSE refresh must not pull the transcript header over the open Usage page
+    if (!state.usageOpen) {
+      el.emptyStage.style.display = 'none';
+      el.transcriptView.style.display = 'flex';
+    }
+    el.transcriptTitle.textContent = s.title || 'Untitled session';
+    el.transcriptTitle.title = s.sessionId ? 'Copy session ID: ' + s.sessionId : '';
+
+    // Resume button
+    el.resumeBtn.disabled = !s.canResume;
+    el.resumeBtnLabel.textContent = s.resumeLabel || 'Resume';
+    el.resumeBtn.title = s.canResume ? (s.resumeLabel || 'Resume this session') : 'Resume not available for this session';
+
+    // Delete vs Hide buttons
+    const canDel = s.canDelete !== false;
+    el.deleteGroup.hidden = !canDel;
+    el.deleteSessionBtn.hidden = !canDel;
+    el.moreDeleteItem.hidden = !canDel;
+    el.moreDeleteItem.textContent = trashLabel();
+    el.deleteSessionBtn.title = trashLabel();
+    el.deleteSessionBtn.setAttribute('aria-label', trashLabel());
+    el.deleteSessionBtn.dataset.label = trashLabel();
+
+    // Transfer targets
+    const targets = Array.isArray(s.transferTargets) ? s.transferTargets : [];
+    el.transferBtn.disabled = targets.length === 0;
+    if (targets.length > 0) {
+      let menuHtml = '<div class="dropdown-label">Continue in another agent</div>';
+      for (const t of targets) {
+        menuHtml +=
+          '<button type="button" class="dropdown-item" role="menuitem" data-transfer-target="' + escapeHtml(t.id) + '">' +
+            toolIconSvg(t.id, 14) +
+            '<span>' + escapeHtml(t.name || t.id) + '</span>' +
+          '</button>';
+      }
+      el.transferMenu.innerHTML = menuHtml;
+    } else {
+      el.transferMenu.innerHTML = '';
+    }
+
+    // Metadata Row
+    const messages = Array.isArray(s.messages) ? s.messages : [];
+    const visibleCount = messages.filter(m => !m.isInjected).length;
+    const injectedCount = messages.filter(m => m.isInjected).length;
+    const dt = parseSessionDate(s);
+    const tc = toolColor(s.tool);
+
+    let metaHtml =
+      '<span class="tool-pill" style="color:' + tc + ';background:color-mix(in srgb, ' + tc + ' 14%, transparent);">' +
+        toolIconSvg(s.tool, 13) +
+        '<span>' + escapeHtml(s.toolName || s.tool) + '</span>' +
+      '</span>';
+
+    if (s.cwd) {
+      metaHtml +=
+        '<button type="button" class="meta-btn" id="copyCwdBtn" title="Click to copy folder path: ' + escapeHtml(s.cwd) + '">' +
+          '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.4 1.5h4.6A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z"/></svg>' +
+          '<span class="meta-mono">' + escapeHtml(folderLabel(s.cwdShort || s.cwd)) + '</span>' +
+        '</button>';
+    }
+
+    if (dt) {
+      metaHtml += '<span style="font-variant-numeric:tabular-nums;">' + escapeHtml(formatFullDate(dt)) + '</span>';
+    }
+
+    if (visibleCount > 0) {
+      metaHtml += '<span style="font-variant-numeric:tabular-nums;">· ' + visibleCount + ' msg' + (visibleCount === 1 ? '' : 's') + '</span>';
+    }
+
+    if (injectedCount > 0) {
+      metaHtml +=
+        '<button type="button" class="meta-pill-btn' + (state.showInjected ? ' active' : '') + '" id="toggleInjectedBtn" title="Toggle injected system context messages">' +
+          '<span>' + (state.showInjected ? 'Hide ' + injectedCount + ' system' : injectedCount + ' system') + '</span>' +
+        '</button>';
+    }
+
+    el.headerMetaRow.innerHTML = metaHtml;
+
+    const copyCwdBtn = document.getElementById('copyCwdBtn');
+    if (copyCwdBtn) {
+      copyCwdBtn.addEventListener('click', async () => {
+        if (await copyToClipboard(s.cwd)) showToast('Copied folder path');
+      });
+    }
+    const toggleInjectedBtn = document.getElementById('toggleInjectedBtn');
+    if (toggleInjectedBtn) {
+      toggleInjectedBtn.addEventListener('click', () => {
+        state.showInjected = !state.showInjected;
+        renderTranscript();
+      });
+    }
+
+    // Dynamic-Island Telemetry Pill
+    renderTelemetryPill(s);
+
+    // Messages
+    renderMessages(s);
+  }
+
+  function renderTelemetryPill(s) {
+    const t = s.telemetry;
+    if (!t || (!t.model && !t.effort && !t.formattedTokens && !t.formattedCost && !t.formattedDuration)) {
+      el.telemetrySlot.innerHTML = '';
+      return;
+    }
+    const tc = toolColor(s.tool);
+    let left = '';
+    if (s.tool === 'claude') {
+      left += claudeMascotSvg();
+    }
+    left += toolIconSvg(s.tool, 14);
+    if (t.model) {
+      left += '<span class="telemetry-model">' + escapeHtml(t.model) + '</span>';
+    }
+    if (t.effort) {
+      left +=
+        '<span class="telemetry-effort" style="color:' + tc + ';background:color-mix(in srgb, ' + tc + ' 18%, transparent);border:1px solid color-mix(in srgb, ' + tc + ' 34%, transparent);">' +
+          escapeHtml(t.effort) +
+        '</span>';
+    }
+
+    const rightParts = [];
+    if (t.formattedTokens) {
+      const tip = t.tokenBreakdown ? t.tokenBreakdown : ('Total tokens: ' + t.formattedTokens);
+      rightParts.push('<span class="telemetry-tokens" title="' + escapeHtml(tip) + '">' + escapeHtml(t.formattedTokens) + ' tokens</span>');
+    }
+    if (t.formattedCost) {
+      const costTip = t.isCostEstimated
+        ? 'Estimated USD cost from token usage and list rates'
+        : ('Exact USD cost reported by ' + (s.toolName || s.tool));
+      rightParts.push('<span class="telemetry-cost" title="' + escapeHtml(costTip) + '">' + escapeHtml(t.formattedCost) + '</span>');
+    }
+    if (t.formattedDuration) {
+      rightParts.push(
+        '<span class="telemetry-duration" title="Total active session duration">' +
+          '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>' +
+          escapeHtml(t.formattedDuration) +
+        '</span>'
+      );
+    }
+
+    el.telemetrySlot.innerHTML =
+      '<div class="telemetry-island">' +
+        '<div class="telemetry-left">' + left + '</div>' +
+        '<div class="telemetry-right">' + rightParts.join('<span class="telemetry-sep">·</span>') + '</div>' +
+      '</div>';
+  }
+
+  function renderMessages(s) {
+    state.codeBlockTexts = [];
+    const allMessages = Array.isArray(s.messages) ? s.messages : [];
+    const indexed = allMessages.map((m, originalIndex) => ({ msg: m, originalIndex }));
+    const visibleBase = state.showInjected ? indexed : indexed.filter(item => !item.msg.isInjected);
+
+    const filterQ = state.transcriptFilterOpen ? state.transcriptFilter.trim().toLowerCase() : '';
+    const displayed = filterQ
+      ? visibleBase.filter(item => String(item.msg.text || '').toLowerCase().includes(filterQ))
+      : visibleBase;
+
+    if (state.transcriptFilterOpen) {
+      el.transcriptFilterCount.textContent = filterQ
+        ? (displayed.length + ' of ' + visibleBase.length + ' turns')
+        : '';
+    }
+
+    if (displayed.length === 0) {
+      if (filterQ) {
+        el.transcriptBody.innerHTML =
+          '<div class="empty-card">' +
+            '<h3>No turns match “' + escapeHtml(state.transcriptFilter.trim()) + '”</h3>' +
+            '<p>Try another keyword or clear the transcript filter.</p>' +
+          '</div>';
+      } else {
+        el.transcriptBody.innerHTML =
+          '<div class="empty-card">' +
+            '<h3>No readable messages in this session</h3>' +
+            '<p>This ' + escapeHtml(s.toolName || s.tool) + ' session does not contain readable user or assistant turns yet.</p>' +
+          '</div>';
+      }
+      return;
+    }
+
+    const tc = toolColor(s.tool);
+    const toolName = s.toolName || s.tool;
+    const htmlParts = [];
+
+    for (const item of displayed) {
+      const m = item.msg;
+      const idx = item.originalIndex;
+      if (m.isInjected) {
+        const charCount = (m.text || '').length;
+        htmlParts.push(
+          '<details class="msg-injected" data-msg-index="' + idx + '">' +
+            '<summary>' +
+              '<svg class="chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>' +
+              '<span>System context</span>' +
+              '<span style="color:var(--text-tertiary);font-variant-numeric:tabular-nums;">· ' + charCount + ' chars</span>' +
+            '</summary>' +
+            '<div class="msg-injected-body">' + escapeHtml(m.text || '') + '</div>' +
+          '</details>'
+        );
+      } else if (m.role === 'user') {
+        htmlParts.push(
+          '<article class="msg-user-wrap" data-msg-index="' + idx + '">' +
+            '<div class="msg-user-bubble md">' + renderMarkdown(m.text || '') + '</div>' +
+            '<div class="msg-actions">' +
+              '<span>You</span>' +
+              '<button type="button" class="copy-mini-btn" data-copy-msg="' + idx + '">Copy</button>' +
+            '</div>' +
+          '</article>'
+        );
+      } else {
+        htmlParts.push(
+          '<article class="msg-assistant-wrap" data-msg-index="' + idx + '">' +
+            '<div class="msg-avatar" style="background:color-mix(in srgb, ' + tc + ' 14%, transparent);">' + toolIconSvg(s.tool, 15) + '</div>' +
+            '<div class="msg-assistant-content">' +
+              '<div class="msg-role-label" style="color:' + tc + ';">' + escapeHtml(toolName) + '</div>' +
+              '<div class="md">' + renderMarkdown(m.text || '') + '</div>' +
+              '<div class="msg-actions">' +
+                '<button type="button" class="copy-mini-btn" data-copy-msg="' + idx + '">Copy</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>'
+        );
+      }
+    }
+
+    el.transcriptBody.innerHTML = htmlParts.join('');
+    updateScrollBottomButton();
+  }
+
+  function scrollToMessageIndex(originalIdx) {
+    const target = el.transcriptBody.querySelector('[data-msg-index="' + originalIdx + '"]');
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('msg-matched');
+    void target.offsetWidth;
+    target.classList.add('msg-matched');
+  }
+
+  function updateScrollBottomButton() {
+    const sc = el.transcriptScroll;
+    const msgs = state.activeSession && state.activeSession.messages ? state.activeSession.messages.length : 0;
+    const distFromBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
+    el.scrollBottomBtn.hidden = !(msgs > 6 && distFromBottom > 140);
+  }
+
+  // --- Actions ---
+  function buildSessionMarkdown(s) {
+    const lines = [];
+    lines.push('# ' + (s.title || 'Session'));
+    lines.push('');
+    lines.push('- **Tool:** ' + (s.toolName || s.tool));
+    if (s.cwd) lines.push('- **Folder:** `' + s.cwd + '`');
+    if (s.sessionId) lines.push('- **Session ID:** `' + s.sessionId + '`');
+    if (s.modifiedIso) lines.push('- **Updated:** ' + s.modifiedIso);
+    lines.push('');
+    lines.push('---');
+    lines.push('');
+
+    const msgs = (s.messages || []).filter(m => state.showInjected || !m.isInjected);
+    for (const m of msgs) {
+      const heading = m.isInjected ? 'System' : (m.role === 'user' ? 'User' : (s.toolName || s.tool));
+      lines.push('## ' + heading);
+      lines.push('');
+      lines.push(m.text || '');
+      lines.push('');
+    }
+    return lines.join('\n').trim() + '\n';
+  }
+
+  async function handleResume() {
+    const s = state.activeSession;
+    if (!s || !s.canResume) return;
+    const prevLabel = el.resumeBtnLabel.textContent;
+    el.resumeBtn.disabled = true;
+    el.resumeBtnLabel.textContent = 'Opening…';
+    try {
+      const res = await apiFetch('/api/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: s.id })
+      });
+      showToast((res && res.message) ? res.message : 'Opened session');
+    } catch (err) {
+      if (err.message !== 'Unauthorized') {
+        showToast(err.message || 'Could not open session', true);
+      }
+    } finally {
+      el.resumeBtn.disabled = !s.canResume;
+      el.resumeBtnLabel.textContent = prevLabel;
+    }
+  }
+
+  async function handleTransfer(targetToolId) {
+    const s = state.activeSession;
+    if (!s || !targetToolId) return;
+    closeTransferMenu();
+    el.transferBtn.disabled = true;
+    try {
+      const res = await apiFetch('/api/transfer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: s.id, target: targetToolId })
+      });
+      if (res && typeof res.clipboardMarkdown === 'string' && res.clipboardMarkdown.length > 0) {
+        const copied = await copyToClipboard(res.clipboardMarkdown);
+        const msg = (res.message || 'Transferred session') + (copied ? ' (handoff copied to clipboard)' : '');
+        showToast(msg);
+      } else {
+        showToast((res && res.message) ? res.message : 'Transferred session');
+      }
+    } catch (err) {
+      if (err.message !== 'Unauthorized') {
+        showToast(err.message || 'Transfer failed', true);
+      }
+    } finally {
+      el.transferBtn.disabled = !(s.transferTargets && s.transferTargets.length > 0);
+    }
+  }
+
+  // --- Usage & Cost Analytics View ---
+  function formatUSD(amount) {
+    const val = Number(amount || 0);
+    if (!Number.isFinite(val)) return '$0.00';
+    return '$' + val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatTokensCompact(n) {
+    const v = Number(n || 0);
+    if (v >= 1e9) return (v / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+    if (v >= 1e3) return (v / 1e3).toFixed(v >= 1e5 ? 1 : 2).replace(/\.0+$/, '') + 'K';
+    return String(Math.round(v));
+  }
+
+  function formatDurationCompact(secs) {
+    const s = Math.round(Number(secs || 0));
+    if (s <= 0) return '0m';
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return m > 0 ? (h + 'h ' + m + 'm') : (h + 'h');
+    if (m > 0) return m + 'm';
+    return s + 's';
+  }
+
+  async function openUsageView() {
+    state.usageOpen = true;
+    closeMobileSidebar();
+    closeTransferMenu();
+    el.emptyStage.style.display = 'none';
+    el.transcriptView.style.display = 'none';
+    el.usageView.style.display = 'flex';
+    renderQuotaStrip();
+    await loadUsageAnalytics();
+  }
+
+  function closeUsageView() {
+    state.usageOpen = false;
+    el.usageView.style.display = 'none';
+    renderQuotaStrip();
+    if (state.activeSession) {
+      el.transcriptView.style.display = 'flex';
+    } else {
+      el.emptyStage.style.display = 'flex';
+    }
+  }
+
+  let usageRequestSeq = 0;
+  async function loadUsageAnalytics(opts) {
+    const silent = !!(opts && opts.silent);
+    const seq = ++usageRequestSeq; // only the newest request may render, so an older tool filter cannot land last
+    if (!silent && !state.usageData) {
+      el.usageInner.innerHTML =
+        '<div class="skeleton-row">' +
+          '<div class="skeleton-bar" style="width:160px;height:36px;"></div>' +
+          '<div class="skeleton-bar" style="width:260px;height:14px;"></div>' +
+          '<div class="skeleton-bar" style="width:100%;height:190px;margin-top:16px;border-radius:12px;"></div>' +
+        '</div>';
+    }
+    state.usageLoading = true;
+    try {
+      const params = new URLSearchParams({ days: String(state.usageDays) });
+      if (state.selectedTool) params.set('tool', state.selectedTool);
+      const data = await apiFetch('/api/usage?' + params.toString());
+      if (seq !== usageRequestSeq) return;
+      state.usageData = data;
+      renderUsageView();
+    } catch (err) {
+      if (seq === usageRequestSeq && !silent && err.message !== 'Unauthorized') {
+        if (!state.usageData) {
+          showErrorCard(el.usageInner, "Couldn't load usage", 'SessionMem could not read usage data. Check that sessionmem serve is still running.', () => loadUsageAnalytics());
+        } else {
+          showToast(err.message || 'Failed to load usage analytics', true);
+        }
+      }
+    } finally {
+      if (seq === usageRequestSeq) state.usageLoading = false;
+    }
+  }
+
+  function niceCostStep(maxVal) {
+    if (maxVal <= 0) return 1;
+    const rawStep = maxVal / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / mag;
+    let nice = 1;
+    if (norm <= 1) nice = 1;
+    else if (norm <= 2) nice = 2;
+    else if (norm <= 2.5) nice = 2.5;
+    else if (norm <= 5) nice = 5;
+    else if (norm <= 7) nice = 7;
+    else nice = 10;
+    return nice * mag;
+  }
+
+  function renderUsageView() {
+    syncRailActive();
+    const u = state.usageData;
+    if (!u) return;
+
+    const quotasByTool = new Map((u.quotas || []).map(q => [q.tool, q]));
+    const missing = Array.isArray(u.toolsMissingTokenData) ? u.toolsMissingTokenData : [];
+    const missingLine = missing.length > 0
+      ? ('Some sessions with ' + (missing.length <= 3 ? missing.join(', ') : (missing.slice(0, 3).join(', ') + ' and others')) + ' have no token data. These totals do not include them.')
+      : '';
+
+    const rangeBtns = [7, 30, 90].map(d =>
+      '<button type="button" class="usage-range-btn' + (state.usageDays === d ? ' active' : '') + '" data-usage-days="' + d + '">' + d + 'd</button>'
+    ).join('');
+
+    const filterChipHtml = state.selectedTool
+      ? '<button type="button" class="btn" id="usageClearToolFilterBtn" style="height:28px;font-size:12px;">Show All Agents</button>'
+      : '';
+
+    // Per-provider rows
+    const providers = Array.isArray(u.providers) ? u.providers : [];
+    const providerRowsHtml = providers.length === 0
+      ? '<div class="empty-card"><h3>No usage data yet</h3><p>Session telemetry will appear here once local agent logs are detected.</p></div>'
+      : providers.map(p => {
+          const q = quotasByTool.get(p.tool);
+          let quotaBadge = '';
+          if (q && q.kind === 'quota' && q.available) {
+            const parts = [];
+            if (q.dailyWindow) parts.push((q.dailyWindow.label || '5h') + ' ' + Math.round(q.dailyWindow.remainingPercent) + '%');
+            if (q.weeklyWindow) parts.push((q.weeklyWindow.label || '7d') + ' ' + Math.round(q.weeklyWindow.remainingPercent) + '%');
+            if (parts.length > 0) {
+              quotaBadge = '<span class="usage-provider-quota-tag">' + escapeHtml(parts.join(' · ')) + ' left</span>';
+            }
+          } else if (q && q.kind === 'local') {
+            quotaBadge = '<span class="usage-provider-quota-tag">Local</span>';
+          }
+          const isActive = state.selectedTool === p.tool;
+          const shareText = (p.costSharePercent || 0).toFixed(1) + '% of known cost';
+          const tokText = p.tokensWithoutCache > 0
+            ? (formatTokensCompact(p.tokensWithoutCache) + ' tokens')
+            : (p.sessions + ' session' + (p.sessions === 1 ? '' : 's'));
+          return (
+            '<button type="button" class="usage-provider-row' + (isActive ? ' active' : '') + '" data-usage-provider="' + escapeHtml(p.tool) + '">' +
+              '<div class="usage-provider-top">' +
+                '<span class="usage-provider-left">' +
+                  '<span class="usage-provider-dot" style="background:' + toolColor(p.tool) + ';"></span>' +
+                  toolIconSvg(p.tool, 18) +
+                  '<span>' + escapeHtml(p.toolName || p.tool) + '</span>' +
+                  quotaBadge +
+                '</span>' +
+                '<span class="usage-provider-cost">' + escapeHtml(formatUSD(p.costUSD)) + '</span>' +
+              '</div>' +
+              '<div class="usage-provider-sub">' + escapeHtml(shareText + ' · ' + tokText) + '</div>' +
+            '</button>'
+          );
+        }).join('');
+
+    // Stacked Daily Cost Chart (SVG)
+    const daily = Array.isArray(u.daily) ? u.daily : [];
+    const maxDayCost = daily.reduce((m, d) => Math.max(m, Number(d.totalCostUSD || 0)), 0);
+    const step = niceCostStep(maxDayCost);
+    const yMax = Math.max(step * 4, 0.04);
+
+    const vbW = 760;
+    const vbH = 236;
+    const padL = 56;
+    const padR = 12;
+    const padT = 14;
+    const padB = 30;
+    const plotW = vbW - padL - padR;
+    const plotH = vbH - padT - padB;
+
+    let svgGrid = '';
+    for (let i = 0; i <= 4; i++) {
+      const val = step * i;
+      const y = padT + plotH - (val / yMax) * plotH;
+      svgGrid += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (vbW - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--border-hairline)" stroke-width="1"/>';
+      if (i > 0) {
+        svgGrid += '<text x="' + (padL - 10) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" fill="var(--text-tertiary)" font-size="11" style="font-variant-numeric:tabular-nums;">' + escapeHtml(formatUSD(val)) + '</text>';
+      }
+    }
+
+    const n = Math.max(1, daily.length);
+    const slotW = plotW / n;
+    const barW = Math.max(5, Math.min(13, slotW * 0.56));
+    let svgBars = '';
+    let svgXLabels = '';
+    const labelEvery = n <= 10 ? 1 : (n <= 35 ? 4 : 10);
+
+    for (let idx = 0; idx < daily.length; idx++) {
+      const d = daily[idx];
+      const cx = padL + idx * slotW + slotW / 2;
+      const x = cx - barW / 2;
+      const slices = (d.byTool || []).filter(s => s.costUSD > 0);
+      let accCost = 0;
+
+      for (let si = 0; si < slices.length; si++) {
+        const sl = slices[si];
+        const yBottom = padT + plotH - (accCost / yMax) * plotH;
+        accCost += sl.costUSD;
+        const yTop = padT + plotH - (accCost / yMax) * plotH;
+        const h = Math.max(2, yBottom - yTop);
+        const isTop = si === slices.length - 1;
+        const r = isTop ? Math.min(4, barW / 2, h / 2) : 0;
+        if (r > 0) {
+          const rx = x.toFixed(1);
+          const ry = yTop.toFixed(1);
+          const rw = barW.toFixed(1);
+          const rh = h.toFixed(1);
+          const path = 'M' + rx + ',' + (yTop + h).toFixed(1) +
+            ' V' + (yTop + r).toFixed(1) +
+            ' Q' + rx + ',' + ry + ' ' + (x + r).toFixed(1) + ',' + ry +
+            ' H' + (x + barW - r).toFixed(1) +
+            ' Q' + (x + barW).toFixed(1) + ',' + ry + ' ' + (x + barW).toFixed(1) + ',' + (yTop + r).toFixed(1) +
+            ' V' + (yTop + h).toFixed(1) + ' Z';
+          svgBars += '<path d="' + path + '" fill="' + toolColor(sl.tool) + '"/>';
+        } else {
+          svgBars += '<rect x="' + x.toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + toolColor(sl.tool) + '"/>';
+        }
+      }
+
+      // Full-height transparent hover hit zone
+      svgBars += '<rect class="usage-bar-hit" data-day-idx="' + idx + '" x="' + (padL + idx * slotW).toFixed(1) + '" y="' + padT + '" width="' + slotW.toFixed(1) + '" height="' + plotH + '" fill="transparent" style="cursor:pointer;"/>';
+
+      if (idx === daily.length - 1 || (idx > 0 && idx % labelEvery === 0 && (daily.length - 1 - idx) >= Math.ceil(labelEvery / 2))) {
+        svgXLabels += '<text x="' + cx.toFixed(1) + '" y="' + (vbH - 8) + '" text-anchor="middle" fill="var(--text-tertiary)" font-size="11">' + escapeHtml(d.label) + '</text>';
+      }
+    }
+
+    // Optional daily table
+    let dailyTableHtml = '';
+    if (state.usageShowDailyTable) {
+      const nonEmptyDays = daily.filter(d => d.totalCostUSD > 0 || d.sessions > 0).slice().reverse();
+      if (nonEmptyDays.length === 0) {
+        dailyTableHtml = '<div class="modal-note" style="margin-top:10px;">No daily activity recorded in this window.</div>';
+      } else {
+        const rows = nonEmptyDays.map(d => {
+          const breakdown = (d.byTool || []).map(sl => escapeHtml(sl.toolName) + ' ' + formatUSD(sl.costUSD)).join(' · ');
+          return (
+            '<tr>' +
+              '<td>' + escapeHtml(d.label) + ' <span style="color:var(--text-tertiary);">(' + escapeHtml(d.dateKey) + ')</span></td>' +
+              '<td>' + (breakdown || '—') + '</td>' +
+              '<td class="num">' + d.sessions + '</td>' +
+              '<td class="num">' + escapeHtml(formatTokensCompact(d.tokensWithoutCache)) + '</td>' +
+              '<td class="num" style="font-weight:600;color:var(--text-primary);">' + escapeHtml(formatUSD(d.totalCostUSD)) + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+        dailyTableHtml =
+          '<div class="usage-daily-table-wrap">' +
+            '<table class="usage-daily-table">' +
+              '<thead><tr><th>Date</th><th>Breakdown</th><th class="num">Sessions</th><th class="num">Tokens</th><th class="num">Cost</th></tr></thead>' +
+              '<tbody>' + rows + '</tbody>' +
+            '</table>' +
+          '</div>';
+      }
+    }
+
+    el.usageInner.innerHTML =
+      '<div class="usage-top-bar">' +
+        '<div>' +
+          '<h1 class="usage-hero-cost">' + escapeHtml(formatUSD(u.totalCostUSD)) + '</h1>' +
+          '<div class="usage-subtitle">' +
+            '<span>' + u.totalSessions + ' sessions · API estimate · USD' + (u.totalDurationSeconds > 0 ? (' · ' + escapeHtml(formatDurationCompact(u.totalDurationSeconds)) + ' active') : '') + '</span>' +
+            '<span>' + Number(u.cacheHitRatePercent || 0).toFixed(1) + '% cache hit rate</span>' +
+            (missingLine ? ('<span class="usage-subtitle-dim">' + escapeHtml(missingLine) + '</span>') : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="usage-controls">' +
+          filterChipHtml +
+          '<div class="usage-range-group" role="group" aria-label="Time window">' + rangeBtns + '</div>' +
+          '<button type="button" class="btn" id="usageBackBtn" style="height:28px;font-size:12px;">← Sessions</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<section class="usage-providers" aria-label="Cost by AI agent">' + providerRowsHtml + '</section>' +
+
+      '<section>' +
+        '<div class="usage-section-head">' +
+          '<h2 class="usage-section-title">Daily cost</h2>' +
+          '<button type="button" class="usage-link-btn" id="usageToggleDailyBtn">' + (state.usageShowDailyTable ? 'Hide daily data' : 'View daily data') + '</button>' +
+        '</div>' +
+        '<div class="usage-chart-wrap" id="usageChartWrap">' +
+          '<svg class="usage-chart-svg" viewBox="0 0 ' + vbW + ' ' + vbH + '" preserveAspectRatio="none">' +
+            svgGrid + svgBars + svgXLabels +
+          '</svg>' +
+          '<div id="usageChartTooltip" class="usage-chart-tooltip" hidden></div>' +
+        '</div>' +
+        dailyTableHtml +
+      '</section>' +
+
+      '<section>' +
+        '<div class="usage-section-head" style="margin-bottom:10px;">' +
+          '<h2 class="usage-section-title">Totals</h2>' +
+        '</div>' +
+        '<div class="usage-totals-grid">' +
+          '<div class="usage-total-card">' +
+            '<span class="usage-total-label">Tokens without cache reads</span>' +
+            '<span class="usage-total-value">' + escapeHtml(formatTokensCompact(u.tokensWithoutCacheReads)) + '</span>' +
+          '</div>' +
+          '<div class="usage-total-card">' +
+            '<span class="usage-total-label">Cache hit rate</span>' +
+            '<span class="usage-total-value">' + Number(u.cacheHitRatePercent || 0).toFixed(1) + '%</span>' +
+          '</div>' +
+          '<div class="usage-total-card">' +
+            '<span class="usage-total-label">Processed tokens with cache reads</span>' +
+            '<span class="usage-total-value">' + escapeHtml(formatTokensCompact(u.processedTokensWithCacheReads)) + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</section>';
+
+    // Wire interactive controls inside Usage view
+    const backBtn = document.getElementById('usageBackBtn');
+    if (backBtn) backBtn.addEventListener('click', closeUsageView);
+
+    const clearFilterBtn = document.getElementById('usageClearToolFilterBtn');
+    if (clearFilterBtn) {
+      clearFilterBtn.addEventListener('click', () => setAgentFilter(''));
+    }
+
+    const toggleDailyBtn = document.getElementById('usageToggleDailyBtn');
+    if (toggleDailyBtn) {
+      toggleDailyBtn.addEventListener('click', () => {
+        state.usageShowDailyTable = !state.usageShowDailyTable;
+        renderUsageView();
+      });
+    }
+
+    el.usageInner.querySelectorAll('[data-usage-days]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.getAttribute('data-usage-days'));
+        if (d && d !== state.usageDays) {
+          state.usageDays = d;
+          loadUsageAnalytics();
+        }
+      });
+    });
+
+    el.usageInner.querySelectorAll('[data-usage-provider]').forEach(row => {
+      row.addEventListener('click', () => {
+        const t = row.getAttribute('data-usage-provider') || '';
+        setAgentFilter(state.selectedTool === t ? '' : t);
+      });
+    });
+
+    // Chart hover tooltip
+    const chartWrap = document.getElementById('usageChartWrap');
+    const tooltip = document.getElementById('usageChartTooltip');
+    if (chartWrap && tooltip) {
+      chartWrap.addEventListener('mousemove', (ev) => {
+        const hit = ev.target.closest('.usage-bar-hit');
+        if (!hit) {
+          tooltip.hidden = true;
+          return;
+        }
+        const idx = Number(hit.getAttribute('data-day-idx'));
+        const day = daily[idx];
+        if (!day) {
+          tooltip.hidden = true;
+          return;
+        }
+        const rows = (day.byTool || []).map(sl =>
+          '<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px;">' +
+            '<span style="display:inline-flex;align-items:center;gap:5px;"><span class="usage-provider-dot" style="background:' + toolColor(sl.tool) + ';"></span>' + escapeHtml(sl.toolName) + '</span>' +
+            '<span style="font-weight:600;font-variant-numeric:tabular-nums;">' + escapeHtml(formatUSD(sl.costUSD)) + '</span>' +
+          '</div>'
+        ).join('');
+        tooltip.innerHTML =
+          '<div style="font-weight:650;margin-bottom:4px;">' + escapeHtml(day.label) + ' · ' + escapeHtml(formatUSD(day.totalCostUSD)) + '</div>' +
+          (rows || '<div style="color:var(--text-tertiary);">No spend recorded</div>');
+        const rect = chartWrap.getBoundingClientRect();
+        const relX = ev.clientX - rect.left;
+        const left = Math.min(Math.max(8, relX - 75), Math.max(8, rect.width - 175));
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = '8px';
+        tooltip.hidden = false;
+      });
+      chartWrap.addEventListener('mouseleave', () => {
+        tooltip.hidden = true;
+      });
+    }
+  }
+
+  function closeTransferMenu() {
+    el.transferMenu.hidden = true;
+    el.transferBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function openMoreMenu() {
+    el.moreMenu.hidden = false;
+    el.moreBtn.setAttribute('aria-expanded', 'true');
+    el.moreMenu.querySelector('[role="menuitem"]').focus();
+  }
+
+  function closeMoreMenu(returnFocus) {
+    el.moreMenu.hidden = true;
+    el.moreBtn.setAttribute('aria-expanded', 'false');
+    if (returnFocus) el.moreBtn.focus();
+  }
+
+  // --- Delete, Hide & Hidden Sessions Manager ---
+  function openConfirmDeleteModal(ids) {
+    const uniqueIds = Array.from(new Set(ids)).filter(Boolean);
+    if (uniqueIds.length === 0) return;
+
+    const summaries = uniqueIds.map(id => lookupSessionSummary(id) || { id, title: id, tool: '', toolName: '', canDelete: true });
+    const deletable = summaries.filter(s => s.canDelete !== false);
+    const nonDeletable = summaries.filter(s => s.canDelete === false);
+
+    if (deletable.length === 0) {
+      showToast('Shared database sessions cannot be deleted — use Hide instead.', true);
+      return;
+    }
+
+    state.pendingDeleteIds = deletable.map(s => s.id);
+    const isSingle = deletable.length === 1;
+    const trash = state.deleteMovesToTrash;
+    el.confirmDeleteHeading.textContent = (trash ? 'Move ' : 'Delete ') + (isSingle ? 'session' : deletable.length + ' sessions') + (trash ? ' to Trash?' : ' permanently?');
+    el.confirmDeleteDesc.textContent = !trash
+      ? 'Permanently deletes the session file(s) from this computer.'
+      : (isSingle
+        ? 'The local session file on disk will be moved to Trash.'
+        : ('These ' + deletable.length + ' local session files will be moved to Trash.'));
+
+    const previewItems = deletable.slice(0, 8).map(s =>
+      '<div class="modal-list-item">' +
+        '<span class="modal-list-item-title">' + escapeHtml(s.title || s.id) + '</span>' +
+        (s.tool ? '<span class="tool-mini-badge" style="color:' + toolColor(s.tool) + ';">' + escapeHtml(s.toolName || s.tool) + '</span>' : '') +
+      '</div>'
+    );
+    if (deletable.length > 8) {
+      previewItems.push('<div style="color:var(--text-tertiary);font-size:11.5px;">…and ' + (deletable.length - 8) + ' more</div>');
+    }
+    el.confirmDeleteList.innerHTML = previewItems.join('');
+
+    if (nonDeletable.length > 0) {
+      el.confirmDeleteNote.textContent = nonDeletable.length + ' shared-database session' + (nonDeletable.length === 1 ? ' is' : 's are') + ' skipped. ' + (nonDeletable.length === 1 ? 'It' : 'They') + ' can only be hidden.';
+      el.confirmDeleteNote.hidden = false;
+    } else {
+      el.confirmDeleteNote.hidden = true;
+    }
+
+    el.confirmDeleteSubmitBtn.disabled = false;
+    el.confirmDeleteSubmitBtn.textContent = trash ? (isSingle ? 'Move to Trash' : ('Move ' + deletable.length + ' to Trash')) : 'Delete permanently';
+    el.confirmDeleteModal.hidden = false;
+    el.confirmDeleteSubmitBtn.focus();
+  }
+
+  function closeConfirmDeleteModal() {
+    el.confirmDeleteModal.hidden = true;
+    state.pendingDeleteIds = [];
+  }
+
+  async function executePendingDelete() {
+    const ids = state.pendingDeleteIds.slice();
+    if (ids.length === 0) return;
+    el.confirmDeleteSubmitBtn.disabled = true;
+    el.confirmDeleteSubmitBtn.textContent = 'Removing…';
+    try {
+      const res = await apiFetch('/api/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessions: ids })
+      });
+      closeConfirmDeleteModal();
+      const deletedSet = new Set((res && Array.isArray(res.deletedIds)) ? res.deletedIds : ids);
+      if (state.selectedId && deletedSet.has(state.selectedId)) {
+        state.selectedId = null;
+        state.activeSession = null;
+        el.transcriptView.style.display = 'none';
+        el.emptyStage.style.display = 'flex';
+      }
+      for (const id of deletedSet) state.bulkSelected.delete(id);
+      if (state.bulkMode && state.bulkSelected.size === 0) setBulkMode(false);
+      showToast((res && res.message) ? res.message : 'Deleted session');
+      await loadSessions();
+    } catch (err) {
+      if (err.message !== 'Unauthorized') {
+        showToast(err.message || 'Delete failed', true);
+      }
+      el.confirmDeleteSubmitBtn.disabled = false;
+      el.confirmDeleteSubmitBtn.textContent = trashLabel();
+    }
+  }
+
+  async function executeHide(ids) {
+    const uniqueIds = Array.from(new Set(ids)).filter(Boolean);
+    if (uniqueIds.length === 0) return;
+    try {
+      const res = await apiFetch('/api/hide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessions: uniqueIds })
+      });
+      const hiddenSet = new Set((res && Array.isArray(res.hiddenIds)) ? res.hiddenIds : uniqueIds);
+      if (state.selectedId && hiddenSet.has(state.selectedId)) {
+        state.selectedId = null;
+        state.activeSession = null;
+        el.transcriptView.style.display = 'none';
+        el.emptyStage.style.display = 'flex';
+      }
+      for (const id of hiddenSet) state.bulkSelected.delete(id);
+      if (state.bulkMode && state.bulkSelected.size === 0) setBulkMode(false);
+      const hiddenIds = Array.from(hiddenSet);
+      const undo = hiddenIds.length > 0 ? { label: 'Undo', onClick: () => executeUnhide({ sessions: hiddenIds }) } : undefined;
+      showToast(hiddenIds.length === 1 ? 'Session hidden' : (hiddenIds.length + ' sessions hidden'), false, undo);
+      await loadSessions();
+    } catch (err) {
+      if (err.message !== 'Unauthorized') {
+        showToast(err.message || 'Could not hide session', true);
+      }
+    }
+  }
+
+  async function openHiddenModal() {
+    el.hiddenModal.hidden = false;
+    state.hiddenFilterTool = '';
+    el.hiddenListContainer.innerHTML = '<div class="sidebar-empty">Loading hidden sessions…</div>';
+    await loadHiddenSessions();
+  }
+
+  function closeHiddenModal() {
+    el.hiddenModal.hidden = true;
+  }
+
+  async function loadHiddenSessions(opts) {
+    const silent = !!(opts && opts.silent);
+    try {
+      const data = await apiFetch('/api/hidden');
+      state.hiddenSessions = Array.isArray(data.sessions) ? data.sessions : [];
+      state.hiddenTools = Array.isArray(data.tools) ? data.tools : [];
+      state.hiddenCount = typeof data.total === 'number' ? data.total : state.hiddenSessions.length;
+      updateHiddenBadge();
+      renderHiddenModal();
+    } catch (err) {
+      if (!silent && err.message !== 'Unauthorized') {
+        showToast(err.message || 'Failed to load hidden sessions', true);
+      }
+    }
+  }
+
+  function renderHiddenModal() {
+    const all = state.hiddenSessions || [];
+    const tools = state.hiddenTools || [];
+    el.unhideAllBtn.hidden = all.length === 0;
+
+    if (state.hiddenFilterTool && !all.some(s => s.tool === state.hiddenFilterTool)) {
+      state.hiddenFilterTool = '';
+    }
+
+    // Category chips
+    if (all.length === 0) {
+      el.hiddenToolChips.innerHTML = '';
+      el.hiddenListContainer.innerHTML =
+        '<div class="empty-card">' +
+          '<h3>No hidden sessions</h3>' +
+          '<p>Sessions you hide from the sidebar or transcript header will appear here grouped by AI agent.</p>' +
+        '</div>';
+      return;
+    }
+
+    const chipParts = [
+      '<button type="button" class="tool-chip' + (state.hiddenFilterTool === '' ? ' active' : '') + '" aria-pressed="' + (state.hiddenFilterTool === '') + '" data-hidden-tool="">' +
+        '<span>All</span><span class="chip-count">' + all.length + '</span>' +
+      '</button>'
+    ];
+    for (const t of tools) {
+      const active = state.hiddenFilterTool === t.id;
+      chipParts.push(
+        '<button type="button" class="tool-chip' + (active ? ' active' : '') + '" aria-pressed="' + active + '" data-hidden-tool="' + escapeHtml(t.id) + '">' +
+          toolIconSvg(t.id, 13) +
+          '<span>' + escapeHtml(t.name || t.id) + '</span>' +
+          '<span class="chip-count">' + t.count + '</span>' +
+        '</button>'
+      );
+    }
+    el.hiddenToolChips.innerHTML = chipParts.join('');
+
+    // Group hidden sessions by tool
+    const filtered = state.hiddenFilterTool
+      ? all.filter(s => s.tool === state.hiddenFilterTool)
+      : all;
+
+    const byTool = new Map();
+    for (const s of filtered) {
+      const key = s.tool || 'other';
+      if (!byTool.has(key)) byTool.set(key, { id: key, name: s.toolName || key, items: [] });
+      byTool.get(key).items.push(s);
+    }
+
+    const groupHtml = [];
+    for (const group of byTool.values()) {
+      const canBulkToolUnhide = group.id !== 'other';
+      const rowsHtml = group.items.map(item =>
+        '<div class="hidden-row">' +
+          '<div class="hidden-row-info">' +
+            '<div class="hidden-row-title">' + escapeHtml(item.title || item.id) + '</div>' +
+            '<div class="hidden-row-meta">' +
+              escapeHtml(folderLabel(item.cwdShort) || item.sessionId || '') +
+              (item.messageCount ? (' · ' + item.messageCount + ' msgs') : '') +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="btn" style="height:26px;font-size:11.5px;padding:0 9px;" data-unhide-id="' + escapeHtml(item.id) + '">Unhide</button>' +
+        '</div>'
+      ).join('');
+
+      groupHtml.push(
+        '<div class="hidden-group">' +
+          '<div class="hidden-group-head">' +
+            '<span class="hidden-group-title" style="color:' + toolColor(group.id) + ';">' +
+              toolIconSvg(group.id, 13) +
+              '<span>' + escapeHtml(group.name) + '</span>' +
+              '<span style="color:var(--text-tertiary);font-weight:500;">(' + group.items.length + ')</span>' +
+            '</span>' +
+            (canBulkToolUnhide
+              ? '<button type="button" class="btn" style="height:24px;font-size:11px;padding:0 8px;" data-unhide-tool="' + escapeHtml(group.id) + '">Unhide ' + escapeHtml(group.name) + '</button>'
+              : '') +
+          '</div>' +
+          rowsHtml +
+        '</div>'
+      );
+    }
+    el.hiddenListContainer.innerHTML = groupHtml.join('');
+  }
+
+  async function executeUnhide(body) {
+    try {
+      const res = await apiFetch('/api/unhide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      showToast((res && res.message) ? res.message : 'Restored session');
+      await Promise.all([loadHiddenSessions(), loadSessions({ silent: true })]);
+    } catch (err) {
+      if (err.message !== 'Unauthorized') {
+        showToast(err.message || 'Could not restore session', true);
+      }
+    }
+  }
+
+  let sidebarOpener = null;
+  const isMobileNav = () => window.matchMedia('(max-width: 860px)').matches;
+
+  function openMobileSidebar() {
+    if (!el.sidebar.classList.contains('open')) sidebarOpener = document.activeElement;
+    el.sidebar.classList.add('open');
+    el.sidebarBackdrop.hidden = false;
+    el.searchInput.focus();
+  }
+
+  function closeMobileSidebar() {
+    el.sidebar.classList.remove('open');
+    el.sidebarBackdrop.hidden = true;
+    if (sidebarOpener && sidebarOpener.isConnected) sidebarOpener.focus();
+    sidebarOpener = null;
+  }
+
+  function clearSearch() {
+    state.searchQuery = '';
+    el.searchInput.value = '';
+    el.searchClearBtn.hidden = true;
+    el.searchKbd.hidden = false;
+    loadSessions();
+  }
+
+  // --- Event Listeners ---
+  el.refreshBtn.addEventListener('click', () => {
+    loadSessions();
+    loadQuotas();
+    if (state.selectedId) selectSession(state.selectedId, { silent: true });
+  });
+
+  el.quotaStrip.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-quota-tool]');
+    if (!card) return;
+    const tool = card.getAttribute('data-quota-tool') || '';
+    setAgentFilter(state.selectedTool === tool ? '' : tool);
+  });
+
+  el.railSessionsBtn.addEventListener('click', () => {
+    if (state.usageOpen) closeUsageView();
+    if (window.matchMedia('(max-width: 860px)').matches) openMobileSidebar();
+  });
+  el.railUsageBtn.addEventListener('click', () => openUsageView());
+
+  el.searchKbd.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K';
+  let searchTimer = null;
+  el.searchInput.addEventListener('input', () => {
+    const val = el.searchInput.value;
+    state.searchQuery = val;
+    el.searchClearBtn.hidden = !val;
+    el.searchKbd.hidden = !!val;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadSessions(), 180);
+  });
+
+  el.searchClearBtn.addEventListener('click', () => {
+    clearSearch();
+    el.searchInput.focus();
+  });
+
+  el.toolChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('.tool-chip');
+    if (!chip) return;
+    const tool = chip.getAttribute('data-tool') || '';
+    if (state.selectedTool === tool) return;
+    setAgentFilter(tool);
+  });
+
+  el.sessionList.addEventListener('click', (e) => {
+    const item = e.target.closest('.session-item');
+    if (!item) return;
+    const id = item.getAttribute('data-session-id');
+    if (state.bulkMode) {
+      if (e.shiftKey && state.lastBulkAnchorId && state.lastVisibleIds.length > 0) {
+        const a = state.lastVisibleIds.indexOf(state.lastBulkAnchorId);
+        const b = state.lastVisibleIds.indexOf(id);
+        if (a !== -1 && b !== -1) {
+          const lo = Math.min(a, b);
+          const hi = Math.max(a, b);
+          for (let k = lo; k <= hi; k++) state.bulkSelected.add(state.lastVisibleIds[k]);
+        }
+      } else {
+        if (state.bulkSelected.has(id)) {
+          state.bulkSelected.delete(id);
+        } else {
+          state.bulkSelected.add(id);
+        }
+        state.lastBulkAnchorId = id;
+      }
+      renderSessionList();
+      updateBulkBar();
+      return;
+    }
+    const idxAttr = item.getAttribute('data-matched-index');
+    const matchedIndex = idxAttr !== null ? Number(idxAttr) : null;
+    selectSession(id, { matchedIndex: Number.isNaN(matchedIndex) ? null : matchedIndex });
+  });
+
+  el.selectModeBtn.addEventListener('click', () => {
+    setBulkMode(!state.bulkMode);
+  });
+
+  el.bulkCancelBtn.addEventListener('click', () => {
+    setBulkMode(false);
+  });
+
+  el.bulkSelectAllBtn.addEventListener('click', () => {
+    const allSelected = state.lastVisibleIds.length > 0 && state.lastVisibleIds.every(id => state.bulkSelected.has(id));
+    if (allSelected) {
+      state.bulkSelected.clear();
+    } else {
+      for (const id of state.lastVisibleIds) state.bulkSelected.add(id);
+    }
+    renderSessionList();
+    updateBulkBar();
+  });
+
+  el.bulkHideBtn.addEventListener('click', () => {
+    executeHide(Array.from(state.bulkSelected));
+  });
+
+  el.bulkDeleteBtn.addEventListener('click', () => {
+    openConfirmDeleteModal(Array.from(state.bulkSelected));
+  });
+
+  el.hideSessionBtn.addEventListener('click', () => {
+    if (!state.activeSession) return;
+    executeHide([state.activeSession.id]);
+  });
+
+  el.deleteSessionBtn.addEventListener('click', () => {
+    if (!state.activeSession) return;
+    openConfirmDeleteModal([state.activeSession.id]);
+  });
+
+  el.confirmDeleteCloseBtn.addEventListener('click', closeConfirmDeleteModal);
+  el.confirmDeleteCancelBtn.addEventListener('click', closeConfirmDeleteModal);
+  el.confirmDeleteSubmitBtn.addEventListener('click', executePendingDelete);
+  el.confirmDeleteModal.addEventListener('click', (e) => {
+    if (e.target === el.confirmDeleteModal) closeConfirmDeleteModal();
+  });
+
+  el.hiddenBtn.addEventListener('click', openHiddenModal);
+  el.hiddenModalCloseBtn.addEventListener('click', closeHiddenModal);
+  el.hiddenModal.addEventListener('click', (e) => {
+    if (e.target === el.hiddenModal) closeHiddenModal();
+  });
+  el.unhideAllBtn.addEventListener('click', () => executeUnhide({ all: true }));
+  el.hiddenToolChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-hidden-tool]');
+    if (!chip) return;
+    state.hiddenFilterTool = chip.getAttribute('data-hidden-tool') || '';
+    renderHiddenModal();
+  });
+  el.hiddenListContainer.addEventListener('click', (e) => {
+    const oneBtn = e.target.closest('[data-unhide-id]');
+    if (oneBtn) {
+      executeUnhide({ session: oneBtn.getAttribute('data-unhide-id') });
+      return;
+    }
+    const toolBtn = e.target.closest('[data-unhide-tool]');
+    if (toolBtn) {
+      executeUnhide({ tool: toolBtn.getAttribute('data-unhide-tool') });
+    }
+  });
+
+  el.copyMarkdownBtn.addEventListener('click', async () => {
+    if (!state.activeSession) return;
+    const md = buildSessionMarkdown(state.activeSession);
+    if (await copyToClipboard(md)) {
+      const span = el.copyMarkdownBtn.querySelector('span');
+      const prev = span.textContent;
+      span.textContent = 'Copied';
+      showToast('Copied session as Markdown');
+      setTimeout(() => { span.textContent = prev; }, 1400);
+    } else {
+      showToast('Clipboard access failed', true);
+    }
+  });
+
+  el.resumeBtn.addEventListener('click', handleResume);
+
+  el.transcriptTitle.addEventListener('click', async () => {
+    const id = state.activeSession && state.activeSession.sessionId;
+    if (id && await copyToClipboard(id)) showToast('Copied session ID');
+  });
+
+  el.transferBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nextHidden = !el.transferMenu.hidden;
+    el.transferMenu.hidden = nextHidden;
+    el.transferBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+  });
+
+  el.transferMenu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-transfer-target]');
+    if (!item) return;
+    handleTransfer(item.getAttribute('data-transfer-target'));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!el.transferDropdown.contains(e.target)) {
+      closeTransferMenu();
+    }
+    if (!el.moreDropdown.contains(e.target)) {
+      closeMoreMenu(false);
+    }
+  });
+
+  el.moreBtn.addEventListener('click', () => {
+    if (el.moreMenu.hidden) openMoreMenu(); else closeMoreMenu(false);
+  });
+
+  // Menu items forward to the existing header buttons, so their handlers stay the single source of truth
+  el.moreMenu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-more-target]');
+    if (!item) return;
+    closeMoreMenu(false);
+    el.moreBtn.focus();
+    document.getElementById(item.getAttribute('data-more-target')).click();
+  });
+
+  el.moreMenu.addEventListener('keydown', (e) => {
+    const items = Array.from(el.moreMenu.querySelectorAll('[role="menuitem"]:not([hidden])'));
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeMoreMenu(true);
+    } else if (e.key === 'Tab') {
+      closeMoreMenu(false);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      const step = e.key === 'ArrowDown' ? 1 : items.length - 1;
+      items[(idx + step) % items.length].focus();
+    }
+  });
+
+  el.findInTranscriptBtn.addEventListener('click', () => {
+    state.transcriptFilterOpen = !state.transcriptFilterOpen;
+    el.transcriptFilterBar.hidden = !state.transcriptFilterOpen;
+    el.findInTranscriptBtn.classList.toggle('active', state.transcriptFilterOpen);
+    if (state.transcriptFilterOpen) {
+      el.transcriptFilterInput.focus();
+    } else {
+      state.transcriptFilter = '';
+      el.transcriptFilterInput.value = '';
+      if (state.activeSession) renderMessages(state.activeSession);
+    }
+  });
+
+  el.transcriptFilterInput.addEventListener('input', () => {
+    state.transcriptFilter = el.transcriptFilterInput.value;
+    if (state.activeSession) renderMessages(state.activeSession);
+  });
+
+  el.transcriptFilterClose.addEventListener('click', () => {
+    state.transcriptFilterOpen = false;
+    state.transcriptFilter = '';
+    el.transcriptFilterInput.value = '';
+    el.transcriptFilterBar.hidden = true;
+    el.findInTranscriptBtn.classList.remove('active');
+    if (state.activeSession) renderMessages(state.activeSession);
+  });
+
+  // Delegated copy buttons inside transcript (code blocks & messages)
+  el.transcriptBody.addEventListener('click', async (e) => {
+    const codeBtn = e.target.closest('.code-copy-btn');
+    if (codeBtn) {
+      const idx = Number(codeBtn.getAttribute('data-code-idx'));
+      const text = state.codeBlockTexts[idx];
+      if (typeof text === 'string' && await copyToClipboard(text)) {
+        codeBtn.textContent = 'Copied';
+        showToast('Copied code block');
+        setTimeout(() => { codeBtn.textContent = 'Copy'; }, 1400);
+      }
+      return;
+    }
+
+    const msgBtn = e.target.closest('[data-copy-msg]');
+    if (msgBtn && state.activeSession) {
+      const idx = Number(msgBtn.getAttribute('data-copy-msg'));
+      const msg = (state.activeSession.messages || [])[idx];
+      if (msg && await copyToClipboard(msg.text || '')) {
+        msgBtn.textContent = 'Copied';
+        showToast('Copied message');
+        setTimeout(() => { msgBtn.textContent = 'Copy'; }, 1400);
+      }
+    }
+  });
+
+  el.transcriptScroll.addEventListener('scroll', updateScrollBottomButton, { passive: true });
+  el.scrollBottomBtn.addEventListener('click', () => {
+    el.transcriptScroll.scrollTo({ top: el.transcriptScroll.scrollHeight, behavior: 'smooth' });
+  });
+
+  el.mobileMenuBtn.addEventListener('click', openMobileSidebar);
+  el.emptyMenuBtn.addEventListener('click', openMobileSidebar);
+  el.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+  // Keep focus inside the open drawer: if Tab leaves it, wrap to the first or last control
+  let tabBackwards = false;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') tabBackwards = e.shiftKey;
+  }, true);
+  document.addEventListener('focusin', (e) => {
+    if (!el.sidebar.classList.contains('open') || el.sidebar.contains(e.target)) return;
+    const focusable = Array.from(el.sidebar.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter(n => !n.disabled && n.getClientRects().length > 0);
+    const target = tabBackwards ? focusable[focusable.length - 1] : focusable[0];
+    if (target) target.focus();
+  });
+
+  // Manual token form fallback
+  el.authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const candidate = el.authTokenInput.value.trim();
+    if (!candidate) {
+      el.authError.textContent = 'Please paste a valid token from `sessionmem serve`.';
+      el.authError.hidden = false;
+      return;
+    }
+    authToken = candidate;
+    try { localStorage.setItem(STORAGE_KEY, authToken); } catch (_) {}
+    hideAuthOverlay();
+    el.authTokenInput.value = '';
+    connectEventSource();
+    await Promise.all([loadSessions(), loadQuotas()]);
+  });
+
+  // Keyboard shortcuts: / or Cmd/Ctrl+K or Cmd/Ctrl+F, Arrow navigation, Esc
+  document.addEventListener('keydown', (e) => {
+    if (!el.authOverlay.hidden) return;
+    const target = e.target;
+    const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+    // Plain Cmd/Ctrl+F stays with the browser; Alt+Cmd/Ctrl+F is the in-transcript filter.
+    if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'k' || (e.altKey && e.key.toLowerCase() === 'f'))) {
+      if (e.altKey && e.key.toLowerCase() === 'f' && state.activeSession) {
+        e.preventDefault();
+        state.transcriptFilterOpen = true;
+        el.transcriptFilterBar.hidden = false;
+        el.findInTranscriptBtn.classList.add('active');
+        el.transcriptFilterInput.focus();
+        el.transcriptFilterInput.select();
+        return;
+      }
+      e.preventDefault();
+      if (isMobileNav()) openMobileSidebar();
+      el.searchInput.focus();
+      el.searchInput.select();
+      return;
+    }
+
+    if (e.key === '/' && !inInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      if (isMobileNav()) openMobileSidebar();
+      el.searchInput.focus();
+      return;
+    }
+
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !inInput && el.confirmDeleteModal.hidden && el.hiddenModal.hidden && state.lastVisibleIds.length > 0) {
+      e.preventDefault();
+      state.bulkMode = true;
+      el.selectModeBtn.classList.add('active');
+      el.selectModeBtn.setAttribute('aria-pressed', 'true');
+      for (const id of state.lastVisibleIds) state.bulkSelected.add(id);
+      renderSessionList();
+      updateBulkBar();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (!el.confirmDeleteModal.hidden) {
+        closeConfirmDeleteModal();
+        return;
+      }
+      if (!el.hiddenModal.hidden) {
+        closeHiddenModal();
+        return;
+      }
+      if (!el.transferMenu.hidden) {
+        closeTransferMenu();
+        return;
+      }
+      if (state.usageOpen) {
+        closeUsageView();
+        return;
+      }
+      if (state.bulkMode) {
+        setBulkMode(false);
+        return;
+      }
+      if (state.transcriptFilterOpen && target === el.transcriptFilterInput) {
+        el.transcriptFilterClose.click();
+        return;
+      }
+      if (target === el.searchInput) {
+        if (el.searchInput.value) {
+          clearSearch();
+          return;
+        }
+        if (!el.sidebar.classList.contains('open')) {
+          el.searchInput.blur();
+          return;
+        }
+      }
+      closeMobileSidebar();
+      return;
+    }
+
+    if (!inInput && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && state.lastVisibleIds.length > 0) {
+      e.preventDefault();
+      const ids = state.lastVisibleIds;
+      const curIdx = state.selectedId ? ids.indexOf(state.selectedId) : -1;
+      const nextIdx = e.key === 'ArrowDown'
+        ? (curIdx < ids.length - 1 ? curIdx + 1 : 0)
+        : (curIdx > 0 ? curIdx - 1 : ids.length - 1);
+      selectSession(ids[nextIdx]);
+      const row = el.sessionList.querySelector('[data-session-id="' + CSS.escape(ids[nextIdx]) + '"]');
+      if (row) row.scrollIntoView({ block: 'nearest' });
+    }
+  });
+
+  // --- Bootstrap ---
+  if (!authToken) {
+    showAuthOverlay();
+  } else {
+    connectEventSource();
+    loadSessions();
+    loadQuotas();
+  }
+})();
+</script>
+</body>
+</html>

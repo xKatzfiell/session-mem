@@ -44,7 +44,11 @@ function readTarget(ref: string, sessions: readonly Session[], byId: ReadonlyMap
   const exact = byId.get(ref);
   if (exact !== undefined) return exact;
   const fits = sessions.filter((s) => s.sessionId === ref);
-  return fits.length === 1 ? fits[0] : undefined;
+  if (fits.length > 0) return fits.length === 1 ? fits[0] : undefined;
+  // Agents often pass the 8-character prefix that sessions_list prints; link it only when exactly one chat matches.
+  if (ref.length < 8) return undefined;
+  const prefixed = sessions.filter((s) => s.sessionId.startsWith(ref));
+  return prefixed.length === 1 ? prefixed[0] : undefined;
 }
 
 /** Last activity of either end, or undefined when neither mtime is known. */

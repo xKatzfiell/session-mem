@@ -74,3 +74,12 @@ test('a session with no messages or unknown mtime yields no time and no crash', 
   const reader = makeSession({ tool: 'codex', sessionId: 'jjjj0000', path: '/g', cwd: '', messages: [], readRefs: [read.id] });
   assert.deepEqual(sessionLinks([read, reader]), [{ from: read.id, to: reader.id, kind: 'mcp-read' }]);
 });
+
+test('an 8-character id prefix links only when exactly one chat starts with it', () => {
+  const read = chat('codex', '0123abcd-1111-2222-3333-444455556666', ['hello']);
+  const twinA = chat('claude', 'ffff0000-aaaa', ['a']);
+  const twinB = chat('claude', 'ffff0000-bbbb', ['b']);
+  const reader = chat('claude', 'reader-1', ['question'], ['0123abcd', 'ffff0000', '0123']);
+  const links = sessionLinks([read, twinA, twinB, reader]);
+  assert.deepEqual(links.map((l) => [l.from, l.to, l.kind]), [[read.id, reader.id, 'mcp-read']]);
+});

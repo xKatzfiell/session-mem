@@ -62,6 +62,8 @@ export interface SessionCache {
 export interface TitleStore {
   /** `TitleCacheStore.setHidden`. Returns how many IDs changed. */
   setHidden(hidden: boolean, sessionIds: string[]): number;
+  /** `TitleCacheStore.setPinned`. Returns how many IDs changed. */
+  setPinned(pinned: boolean, sessionIds: string[]): number;
   /** `TitleCacheStore.unhideAll`. Returns how many were restored. */
   unhideAll(): number;
   /** `TitleCacheStore.removeSessionStates`: drops custom title, pin and hidden state. */
@@ -714,6 +716,8 @@ export class WorkerServer {
         return method === 'POST' ? this.handleDelete(request) : METHOD_NOT_ALLOWED();
       case '/api/hide':
         return method === 'POST' ? this.handleHide(request) : METHOD_NOT_ALLOWED();
+      case '/api/pin':
+        return method === 'POST' ? this.handlePin(request) : METHOD_NOT_ALLOWED();
       case '/api/hidden':
         return method === 'GET' ? this.handleListHidden() : METHOD_NOT_ALLOWED();
       case '/api/unhide':
@@ -909,6 +913,7 @@ export class WorkerServer {
           cwdShort: shortPath(s.cwd, this.config.homeDir),
           modifiedIso: modifiedIso(s.modified),
           messageCount: s.visibleMessageCount,
+          isPinned: titles.isPinned(s.id),
           matchedIndex: bestMsgIndex ?? null,
           snippet,
         },
@@ -1101,6 +1106,37 @@ export class WorkerServer {
       hiddenIds: matchedIds,
       message: `Hidden ${count} session${count === 1 ? '' : 's'}`,
     });
+  }
+
+  /** Body: `{"sessions":["<id>"],"pinned":true|false}` (`session` also accepted). Visible sessions only. */
+  private async handlePin(request: ParsedRequest): Promise<WorkerResponse> {
+    const parsed = parseJSON(request.body);
+    if (!parsed.ok || !isObject(parsed.value) || typeof parsed.value.pinned !== 'boolean') {
+      return errorResponse(400, 'Bad Request', 'Invalid JSON body: expected {"sessions":["<id>"],"pinned":true|false}');
+    }
+    const pinned = parsed.value.pinned;
+    const requestedIds = parseIdPayload(request.body);
+    if (requestedIds === 'invalid') return errorResponse(400, 'Bad Request', 'Invalid session ids');
+    if (requestedIds.length === 0) return errorResponse(400, 'Bad Request', 'Missing session id(s)');
+    if (requestedIds.length > 500) {
+      return errorResponse(400, 'Bad Request', 'Too many sessions in one pin request (max 500)');
+    }
+
+    const { sessions } = await this.loadSnapshot();
+    const visibleIds = new Set(sessions.map((s) => s.id));
+    const matchedIds = requestedIds.filter((id) => visibleIds.has(id));
+    if (matchedIds.length === 0) return errorResponse(404, 'Not Found', 'Session not found');
+
+    let changed: number;
+    try {
+      changed = this.deps.titles.setPinned(pinned, matchedIds);
+    } catch (error) {
+      return errorResponse(500, 'Internal Server Error', `Failed to persist pins: ${errorMessage(error)}`);
+    }
+
+    if (changed > 0) this.notifySessionsChanged();
+    const message = `${pinned ? 'Pinned' : 'Unpinned'} ${changed} session${changed === 1 ? '' : 's'}`;
+    return jsonResponse(200, 'OK', { ok: true, pinned, changed, pinnedIds: matchedIds, message });
   }
 
   private async handleListHidden(): Promise<WorkerResponse> {

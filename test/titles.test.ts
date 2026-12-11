@@ -10,6 +10,7 @@ import {
   removeSessionStates,
   sanitizeGeneratedTitle,
   setHidden,
+  setPinned,
   TitleStore,
   unhideAll,
 } from '../src/titles.ts';
@@ -102,6 +103,18 @@ test('setCustomTitle trims, caps at 80 and treats blank as a reset', () => {
     assert.ok(store.displayTitle(s).endsWith('…'));
     store.resetTitle(s.id);
     assert.equal(store.hasOverride(s), false);
+  });
+});
+
+test('setPinned pins and unpins by ID and reports only real changes', () => {
+  withTempDir((dir) => {
+    const path = join(dir, 'titles.json');
+    assert.equal(setPinned(true, ['a', 'b'], path), 2);
+    assert.equal(setPinned(true, ['a'], path), 0, 'already pinned counts as no change');
+    assert.equal(new TitleStore(path).isPinned('b'), true);
+    assert.equal(setPinned(false, ['a', 'zzz'], path), 1);
+    assert.equal(new TitleStore(path).isPinned('a'), false);
+    assert.equal(new TitleStore(path).isPinned('b'), true);
   });
 });
 

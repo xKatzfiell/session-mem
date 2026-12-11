@@ -15,7 +15,7 @@ import { WorkerServer, persistentToken, type WorkerDeps, type WorkerTitles } fro
 import { McpServer, runStdio, DEFAULT_MCP_MAX_CHARS, DEFAULT_MCP_PER_MESSAGE_MAX_CHARS, type McpDeps, type McpTitles } from './mcp.ts';
 import { watchedRoots } from './watcher.ts';
 import { loadAll } from './sessions.ts';
-import { TitleStore, readTitleFile, setHidden as setHiddenFile, unhideAll as unhideAllFile, removeSessionStates as removeSessionStatesFile } from './titles.ts';
+import { TitleStore, readTitleFile, setHidden as setHiddenFile, setPinned as setPinnedFile, unhideAll as unhideAllFile, removeSessionStates as removeSessionStatesFile } from './titles.ts';
 import {
   appDisplayName, appPath, candidateAppPaths, handoffMarkdown, prefersClipboardDesktopTransfer,
   resumeCommand, resumeLabel, resumeSession, transferSession, trashOrRemoveSession, windowsResumeCommand,
@@ -133,6 +133,7 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
     },
     titles: {
       setHidden: (hidden, ids) => setHiddenFile(hidden, ids, p.titlesPath),
+      setPinned: (pinned, ids) => setPinnedFile(pinned, ids, p.titlesPath),
       unhideAll: () => unhideAllFile(p.titlesPath),
       removeSessionStates: (ids) => removeSessionStatesFile(ids, p.titlesPath),
     },

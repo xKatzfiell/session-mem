@@ -31,19 +31,13 @@
 
 ## Install
 
-Requires **Node.js 22.13 or newer**. The package is not on npm yet, so install from a release tarball:
+Requires **Node.js 22.13 or newer**. One command on macOS, Linux and Windows installs the latest release and registers SessionMem with every supported agent it finds on this machine:
 
 ```sh
-npm i -g ./sessionmem-<version>.tgz
+npm i -g https://github.com/xKatzfiell/session-mem/releases/latest/download/sessionmem.tgz && sessionmem install
 ```
 
-Download the `.tgz` and `SHA256SUMS.txt` from the GitHub Releases page of `xKatzfiell/session-mem`.
-
-Then register SessionMem with every supported agent it finds on this machine:
-
-```sh
-sessionmem install          # undo with: sessionmem uninstall
-```
+Undo with `sessionmem uninstall && npm rm -g sessionmem`. Each release also lists `SHA256SUMS.txt` for the tarball.
 
 Open the web UI:
 

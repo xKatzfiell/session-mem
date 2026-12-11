@@ -145,7 +145,10 @@ test('sessions_list shows custom title, pinned badge, composite id and the date 
   const text = await call('sessions_list', { project: 'sessionmem', pinned_only: true });
   assert.ok(text.includes('SQLite WAL Fix [pinned]'));
   assert.ok(text.includes('claude:standard:sess-abcdef1234'));
-  assert.ok(text.includes('| ~/SessionMem | 2026-12-10T10:00:00 | 4 msgs'));
+  // Local wall time plus offset, timezone-independent: the regex shape, and the instant round-trips.
+  const stamp = /\| ~\/SessionMem \| (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d) \| 4 msgs/.exec(text)?.[1];
+  assert.ok(stamp, `no local-offset timestamp in: ${text}`);
+  assert.equal(Date.parse(stamp), claudeSession.modified.getTime());
   assert.ok(text.startsWith('Sessions: showing 1 of 1'));
   assert.ok(titles.pinned.has(claudeSession.id));
 });

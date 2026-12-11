@@ -193,10 +193,15 @@ function collapseWhitespace(s: string): string {
   return s.split(/\s+/).filter(Boolean).join(' ');
 }
 
-/** formatCompactDate: ISO8601DateFormatter defaults to GMT and omits the zone. */
+/** Local wall-clock time with its UTC offset (`2026-12-11T10:54:46-06:00`), so agents can't misread it as local time. */
 function formatCompactDate(date: Date): string {
   if (date.getTime() === DISTANT_PAST.getTime()) return 'unknown';
-  return date.toISOString().slice(0, 19);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  const east = -date.getTimezoneOffset(); // minutes east of UTC
+  const abs = Math.abs(east);
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
+    + `T${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`
+    + `${east < 0 ? '-' : '+'}${p(Math.floor(abs / 60))}:${p(abs % 60)}`;
 }
 
 function shortCwd(cwd: string, home: string): string {

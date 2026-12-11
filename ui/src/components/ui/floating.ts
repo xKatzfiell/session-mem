@@ -1,4 +1,4 @@
-export type Placement = 'bottom-start' | 'bottom-end' | 'top';
+export type Placement = 'bottom-start' | 'bottom-end' | 'top' | 'right';
 
 const GAP = 6;
 const PAD = 8;
@@ -12,6 +12,14 @@ export function placeFloating(
   panel: { width: number; height: number },
   placement: Placement,
 ): { top: number; left: number } {
+  if (placement === 'right') {
+    // Beside the anchor, centred on it (the rail's quota rings), kept inside the viewport.
+    const top = anchor.top + anchor.height / 2 - panel.height / 2;
+    return {
+      top: Math.min(Math.max(PAD, top), window.innerHeight - panel.height - PAD),
+      left: Math.min(anchor.right + GAP, window.innerWidth - panel.width - PAD),
+    };
+  }
   const below = anchor.bottom + GAP;
   const above = anchor.top - panel.height - GAP;
   const fitsBelow = below + panel.height <= window.innerHeight - PAD;

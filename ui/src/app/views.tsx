@@ -1,16 +1,11 @@
-// View registry. To add a view: (1) add its id to VIEW_IDS in useView.ts, (2) add an entry to VIEWS here
-// with its rail icon, (3) replace the placeholder body in VIEW_BODY with the real component.
+// View bodies. To add a view: (1) add its id to VIEW_IDS in useView.ts, (2) give it a rail button in components/IconRail.tsx,
+// (3) replace the placeholder in VIEW_BODY with the real component (large views go in src/<name>/).
 import type { ComponentType } from 'react';
 import { EmptyState } from '../components/ui';
-import { IconLinks, IconSessions, IconSettings, IconUsage } from '../components/icons';
+import { LinksView } from '../links/LinksView';
+import { SettingsView } from '../settings/SettingsView';
+import { UsageView } from '../usage/UsageView';
 import type { View } from './useView';
-
-export const VIEWS: ReadonlyArray<{ id: View; label: string; Icon: ComponentType }> = [
-  { id: 'sessions', label: 'Sessions', Icon: IconSessions },
-  { id: 'usage', label: 'Usage', Icon: IconUsage },
-  { id: 'links', label: 'Links', Icon: IconLinks },
-  { id: 'settings', label: 'Settings', Icon: IconSettings },
-];
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -26,7 +21,7 @@ function Placeholder({ title }: { title: string }) {
 /** Body of each view, rendered in the main column. */
 export const VIEW_BODY: Record<View, ComponentType> = {
   sessions: () => <Placeholder title="Sessions" />,
-  usage: () => <Placeholder title="Usage" />,
-  links: () => <Placeholder title="Links" />,
-  settings: () => <Placeholder title="Settings" />,
+  usage: UsageView,
+  links: LinksView,
+  settings: SettingsView,
 };

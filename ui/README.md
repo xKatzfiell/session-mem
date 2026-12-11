@@ -29,7 +29,13 @@ The full `npm run build` also compiles `src/`.
 | `src/api/events.ts` | One shared `EventSource`. `subscribeSessionsChanged` refetches live resources. |
 | `src/api/types.ts` | Re-exports the worker DTOs and adds the few response types the DTOs lack. |
 | `src/app/useView.ts` | Hash routing (`#/usage`), `VIEW_IDS`. |
-| `src/app/views.tsx` | `VIEWS` (rail entries) and `VIEW_BODY` (what main renders). |
+| `src/app/views.tsx` | `VIEW_BODY` (what main renders for each view). |
+| `src/app/selection.tsx` | `SelectionProvider`, `useSelection()`: the open session, kept in `#/sessions/<id>`. |
+| `src/app/ViewFrame.tsx` | Header and scroll body for the secondary views. |
+| `src/rail/` | Quota rings and their hover card (the rail's bottom stack). |
+| `src/usage/` | Usage view, stacked daily cost chart, number formats. |
+| `src/settings/` | Settings view (agents, duplicates, theme, about) and the `Switch` control. |
+| `src/links/` | Linked chats view. |
 | `src/app/useSidebarHidden.ts` | Sidebar visibility, `sessionmem_sidebar_hidden`, Cmd/Ctrl+B. |
 | `src/components/ui/` | Primitives: Button, IconButton, Tooltip, Popover, Menu, Dialog, ConfirmDialog, Toast, Chip, Segmented, Spinner, Skeleton, EmptyState. |
 | `src/components/` | App-level pieces: IconRail, SessionSidebar, AgentIcon, icons. |
@@ -54,7 +60,7 @@ Use the class names. Do not write hex values or `neutral-*` in components. The d
 ## Adding a view
 
 1. Add the id to `VIEW_IDS` in `src/app/useView.ts`.
-2. Add `{ id, label, Icon }` to `VIEWS` in `src/app/views.tsx`.
+2. Add a button for it in `src/components/IconRail.tsx`.
 3. Replace the placeholder in `VIEW_BODY` with your component. Put it in `src/views/<Name>View.tsx` if it is large.
 4. Fetch with the hooks in `src/api/hooks.ts`. Write with the functions in `src/api/endpoints.ts`, and show failures with `useToast()`.
 

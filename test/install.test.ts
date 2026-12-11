@@ -2,19 +2,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   installClient,
-  installRule,
   isClientInstalled,
   isRuleInstalled,
   resolveMcpLaunch,
-  ruleBlock,
+  runAgentSetup,
   uninstallClient,
   uninstallRule,
-  RULE_START_MARKER,
   type McpLaunch,
 } from '../src/install.ts';
 
@@ -138,39 +136,98 @@ test('Codex install is idempotent and uninstall of a missing file is a no-op', (
   }
 });
 
-test('rules file: install keeps user prose, is idempotent, and uninstall restores the original text', () => {
+const OLD_BLOCK = [
+  '<!-- sessionmem:start -->',
+  '## SessionMem (Cross-Agent History)',
+  '- Skip for simple standalone tasks.',
+  '<!-- sessionmem:end -->',
+].join('\n');
+
+/** Runs `install` against a temp home only (no PATH, so only the Claude Code config is found). */
+function installInTempHome(home: string) {
+  const ctx = { platform: 'macOS' as const, homeDir: home, env: {} };
+  return runAgentSetup({ uninstall: false, launch, ctx });
+}
+
+test('install strips an old rule block and keeps user prose byte-identical', () => {
+  const home = tempDir();
+  try {
+    writeFileSync(join(home, '.claude.json'), '{"numStartups":1}');
+    const rule = join(home, '.claude', 'CLAUDE.md');
+    mkdirSync(dirname(rule), { recursive: true });
+    const prose = '# My Custom Rules\n- Always write concise commits.\n';
+    writeFileSync(rule, `${prose}\n${OLD_BLOCK}\n`);
+
+    installInTempHome(home);
+    assert.equal(readFileSync(rule, 'utf8'), prose);
+    assert.equal(isClientInstalled('claudeCode', join(home, '.claude.json')), true);
+
+    // Second run: nothing left to strip, file unchanged.
+    installInTempHome(home);
+    assert.equal(readFileSync(rule, 'utf8'), prose);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install does not write a rule into a file without a block, and does not create one', () => {
+  const home = tempDir();
+  try {
+    writeFileSync(join(home, '.claude.json'), '{}');
+    const rule = join(home, '.claude', 'CLAUDE.md');
+    mkdirSync(dirname(rule), { recursive: true });
+    const prose = '# Notes\nNo sessionmem here.\n';
+    writeFileSync(rule, prose);
+
+    installInTempHome(home);
+    assert.equal(readFileSync(rule, 'utf8'), prose);
+    assert.equal(isRuleInstalled('claudeCode', rule), false);
+    assert.equal(existsSync(join(home, '.codex', 'AGENTS.md')), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install leaves a block-only rule file empty instead of deleting it', () => {
+  const home = tempDir();
+  try {
+    writeFileSync(join(home, '.claude.json'), '{}');
+    const rule = join(home, '.claude', 'CLAUDE.md');
+    mkdirSync(dirname(rule), { recursive: true });
+    writeFileSync(rule, `${OLD_BLOCK}\n`);
+
+    installInTempHome(home);
+    assert.equal(existsSync(rule), true);
+    assert.equal(readFileSync(rule, 'utf8'), '');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install removes the old Cursor rule file, as uninstall does', () => {
+  const home = tempDir();
+  try {
+    const rule = join(home, '.cursor', 'rules', 'sessionmem.mdc');
+    mkdirSync(dirname(rule), { recursive: true });
+    writeFileSync(rule, `---\nalwaysApply: true\n---\n\n${OLD_BLOCK}\n`);
+    writeFileSync(join(home, '.cursor', 'mcp.json'), '{}');
+
+    installInTempHome(home);
+    assert.equal(existsSync(rule), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('uninstall still removes the rule block and keeps user prose', () => {
   const dir = tempDir();
   try {
     const rule = join(dir, 'CLAUDE.md');
     const prose = '# My Custom Rules\n- Always write concise commits.\n';
-    writeFileSync(rule, prose);
-    assert.equal(isRuleInstalled('claudeCode', rule), false);
-
-    installRule('claudeCode', rule);
-    assert.equal(isRuleInstalled('claudeCode', rule), true);
-    installRule('claudeCode', rule);
-    const afterInstall = readFileSync(rule, 'utf8');
-    assert.ok(afterInstall.includes('Always write concise commits.'));
-    assert.equal(afterInstall.split(RULE_START_MARKER).length, 2);
-
+    writeFileSync(rule, `${prose}\n${OLD_BLOCK}\n`);
     uninstallRule('claudeCode', rule);
     assert.equal(isRuleInstalled('claudeCode', rule), false);
     assert.equal(readFileSync(rule, 'utf8'), prose);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('Cursor rule is a dedicated .mdc file with frontmatter, removed on uninstall', () => {
-  const dir = tempDir();
-  try {
-    const rule = join(dir, 'cursor', 'rules', 'sessionmem.mdc');
-    installRule('cursor', rule);
-    assert.equal(isRuleInstalled('cursor', rule), true);
-    assert.ok(readFileSync(rule, 'utf8').includes('alwaysApply: true'));
-    uninstallRule('cursor', rule);
-    assert.equal(existsSync(rule), false);
-    assert.ok(ruleBlock('cursor').startsWith('---\n'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

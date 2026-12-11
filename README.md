@@ -16,7 +16,7 @@ Download the `.tgz` (and `SHA256SUMS.txt`) from the GitHub Releases page of `xKa
 
 ## Use
 
-Register the MCP server and agent rules with every supported agent found on this machine:
+Register the MCP server with every supported agent found on this machine:
 
 ```sh
 sessionmem install          # undo with: sessionmem uninstall

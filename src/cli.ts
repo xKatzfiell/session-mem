@@ -274,7 +274,7 @@ Usage:
   sessionmem serve [options]    Start the local web UI worker (127.0.0.1:${defaultPort})
   sessionmem quota-hook         Read Claude Code statusLine JSON from stdin and cache rate limits
   sessionmem install-quota-hook Wire Claude Code statusLine to feed live 5h/7d quotas
-  sessionmem install            Register the MCP server and agent rules in every agent found here
+  sessionmem install            Register the MCP server in every agent found here
   sessionmem install --context-hook   Opt-in: add the Claude Code SessionStart context hook
   sessionmem uninstall          Remove the MCP server, agent rules and context hook
   sessionmem context            SessionStart hook: print recent sessions for the hook's folder (stdin JSON)

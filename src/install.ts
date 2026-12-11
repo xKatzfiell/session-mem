@@ -1,7 +1,7 @@
 // MCP client and agent rule installers, AgentCLIResolver, and the `install`/`uninstall`
 // command body (runAgentSetup).
 //
-// Every write touches only the `sessionmem` entry (or the marker-wrapped rule block). Other keys,
+// Every write touches only the `sessionmem` entry (and strips an old marker-wrapped rule block). Other keys,
 // servers and prose are preserved. Config paths are injectable so tests use temp files only.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -226,31 +226,10 @@ export function uninstallClient(client: MCPClientApp, configPath = defaultConfig
   }
 }
 
-// MARK: - Agent rule installer (MCPAgentRuleInstaller)
+// MARK: - Agent rule cleanup (install strips old blocks; uninstall removes them)
 
 export const RULE_START_MARKER = '<!-- sessionmem:start -->';
 export const RULE_END_MARKER = '<!-- sessionmem:end -->';
-
-export function ruleBlock(client: MCPClientApp): string {
-  const body = [
-    RULE_START_MARKER,
-    '## SessionMem (Cross-Agent History)',
-    '- Skip for simple standalone tasks. Use the `sessionmem` MCP when the user refers to past/other-agent work or prior project decisions are unclear from code. Aim for **1 MCP call**:',
-    '- Recent chat: `sessions_list(tool="<agent>", limit=1, preview_messages=4)`. Topic lookup: `sessions_search(query="...", limit=3, context_messages=1)`. Only call `sessions_read` if truncated/insufficient (use `mode="outline"` only for long/unclear sessions).',
-    RULE_END_MARKER,
-  ].join('\n');
-  if (client === 'cursor') {
-    return [
-      '---',
-      'description: Use SessionMem MCP for cross-agent session recall',
-      'alwaysApply: true',
-      '---',
-      '',
-      body,
-    ].join('\n');
-  }
-  return body;
-}
 
 /** Start and end offsets of the marker block (end offset is exclusive), or undefined. */
 function markerRange(text: string): [number, number] | undefined {
@@ -267,27 +246,7 @@ export function isRuleInstalled(client: MCPClientApp, rulePath = defaultRulePath
   return text.includes(RULE_START_MARKER) && text.includes(RULE_END_MARKER);
 }
 
-/** Inserts or replaces the marker block. Prose outside the markers is kept. Idempotent. */
-export function installRule(client: MCPClientApp, rulePath = defaultRulePath(client)): void {
-  const block = ruleBlock(client);
-  if (usesDedicatedRuleFile(client)) {
-    writeAtomic(rulePath, `${block}\n`);
-    return;
-  }
-  const existing = readText(rulePath) ?? '';
-  let updated: string;
-  const range = markerRange(existing);
-  if (range) {
-    const copy = existing.slice(0, range[0]) + block + existing.slice(range[1]);
-    updated = copy.endsWith('\n') ? copy : `${copy}\n`;
-  } else {
-    const trimmed = existing.trim();
-    updated = trimmed === '' ? `${block}\n` : `${trimmed}\n\n${block}\n`;
-  }
-  writeAtomic(rulePath, updated);
-}
-
-/** Removes the marker block. The dedicated Cursor rule file is deleted. */
+/** Removes the marker block (left by older installs). The dedicated Cursor rule file is deleted. */
 export function uninstallRule(client: MCPClientApp, rulePath = defaultRulePath(client)): void {
   if (!existsSync(rulePath)) return;
   if (usesDedicatedRuleFile(client)) {
@@ -394,7 +353,9 @@ export function runAgentSetup(options: {
       } else {
         const existed = isClientInstalled(client, defaultConfigPath(client, ctx));
         installClient(client, launch, defaultConfigPath(client, ctx));
-        installRule(client, defaultRulePath(client, ctx));
+        // Rules are no longer written: the MCP server instructions already reach every client.
+        // Older installs left a rule block behind, so strip it.
+        uninstallRule(client, defaultRulePath(client, ctx));
         lines.push(`${name}: ${existed ? 'updated' : 'installed'}`);
       }
     } catch (err) {

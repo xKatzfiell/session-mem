@@ -604,3 +604,141 @@ test('sessions_search: an empty result names up to 3 closest titles, under 300 c
   assert.ok(text.endsWith(' Closest: "Logo redesign for claude", "Logo export", "Database migration"'), text);
   assert.ok(text.length < 300, `length ${text.length}`);
 });
+
+/** One sessions_search call on a fresh server; `search` is the FTS index, or undefined for the in-memory scan. */
+async function searchText(sessions: Session[], args: Record<string, unknown>, search?: SearchIndex): Promise<string> {
+  const server = new McpServer({
+    homeDir: HOME,
+    loadSessions: async () => sessions,
+    loadTitles: async () => EMPTY_MCP_TITLES,
+    preferences: async () => ({ disabledTools: new Set(), hideOpenBotDuplicates: false, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 16_000 }),
+    search,
+  });
+  const raw = await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_search', arguments: args } }));
+  return (JSON.parse(raw ?? '{}') as { result: { content: Array<{ text: string }> } }).result.content[0].text;
+}
+
+/** The first hit line ("- id | tool | ...") of a sessions_search result. */
+function firstHit(text: string): string {
+  return text.split('\n').find((line) => line.startsWith('- ')) ?? '';
+}
+
+/** Runs `fn` on the same sessions through the in-memory scan and through a fresh index. */
+async function bothPaths(sessions: Session[], fn: (search: SearchIndex | undefined, label: string) => Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'search-both-'));
+  const index = new SearchIndex(join(dir, 'search.sqlite'));
+  try {
+    await fn(undefined, 'memory');
+    await fn(index, 'index');
+  } finally {
+    index.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('sessions_search: a named agent is a tool filter, not a search word; with a tool arg the name is a word', async () => {
+  const sessions = [
+    sess('a-1', [msg(0, 'user', 'logo review notes')], { title: 'Logo review' }),
+    sess('b-2', [msg(0, 'user', 'claude logo review notes')], { tool: 'codex', title: 'Codex chat' }),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const filtered = await searchText(sessions, { query: 'claude logo' }, search);
+    assert.ok(filtered.includes("(agent: claude)"), `${label}: ${filtered}`);
+    assert.ok(filtered.includes('a-1') && !filtered.includes('b-2'), `${label}: ${filtered}`);
+
+    const explicit = await searchText(sessions, { query: 'claude logo', tool: 'codex' }, search);
+    assert.ok(explicit.includes('b-2') && !explicit.includes('a-1'), `${label}: ${explicit}`);
+    assert.ok(!explicit.includes('(agent:'), `${label}: ${explicit}`);
+
+    const lone = await searchText(sessions, { query: 'claude' }, search);
+    assert.ok(lone.includes('b-2') && !lone.includes('(agent:'), `${label}: ${lone}`);
+  });
+});
+
+test('sessions_search: two-term queries still need every term when some session has them all', async () => {
+  const sessions = [
+    sess('p-1', [msg(0, 'user', 'zebra kubernetes')]),
+    sess('q-1', [msg(0, 'user', 'zebra only')]),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const text = await searchText(sessions, { query: 'zebra kubernetes' }, search);
+    assert.ok(text.includes('p-1') && !text.includes('q-1'), `${label}: ${text}`);
+    assert.ok(!text.includes('OR fallback') && !text.includes('ranked'), `${label}: ${text}`);
+  });
+});
+
+test('sessions_search: the logo question finds the logo session first, and both paths agree', async () => {
+  const sessions = [
+    sess('n-1', [msg(0, 'user', 'claude ile test yaptık')], { title: 'Notes one' }),
+    sess('n-2', [msg(0, 'user', 'claude yaptık hakkında notlar')], { title: 'Notes two' }),
+    sess('n-3', [msg(0, 'user', 'claude ile yaptık')], { title: 'Notes three' }),
+    sess('logo', [msg(0, 'user', 'Ekran görüntüsünü ekledik')], { title: 'SessionMem logo promptu' }),
+    sess('codex-1', [msg(0, 'user', 'claude logo yaptık')], { tool: 'codex', title: 'Codex talk' }),
+  ];
+  const query = 'claude ile en son logoyu ne yaptık';
+  const texts: string[] = [];
+  await bothPaths(sessions, async (search, label) => {
+    const text = await searchText(sessions, { query }, search);
+    texts.push(text);
+    assert.ok(text.includes('(agent: claude)'), `${label}: ${text}`);
+    assert.ok(!text.includes('codex-1'), `${label}: ${text}`);
+    assert.match(firstHit(text), /claude:standard:logo /, `${label}: ${text}`);
+  });
+  // Ties among equal matches are broken by different (bm25 vs approximate) scores, so compare the header and the set.
+  const headerOf = (text: string): string => text.split('\n')[0] ?? '';
+  const hitsOf = (text: string): string[] => text.split('\n').filter((line) => line.startsWith('- ')).sort();
+  assert.equal(headerOf(texts[1]), headerOf(texts[0]), 'same header');
+  assert.deepEqual(hitsOf(texts[1]), hitsOf(texts[0]), 'same sessions');
+});
+
+test('sessions_search: a prefix hit ("Logout") does not outrank a whole-word hit ("logo")', async () => {
+  const sessions = [
+    sess('out', [msg(0, 'user', 'signing off for the day')], { title: 'Logout from Katzfiell project' }),
+    sess('exact', [msg(0, 'user', 'the logo is ready')], { title: 'Icon work' }),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const text = await searchText(sessions, { query: 'logo' }, search);
+    assert.match(firstHit(text), /exact/, `${label}: ${text}`);
+    assert.ok(text.includes('out'), `${label}: ${text}`);
+  });
+});
+
+test('sessions_search: a term of 2 chars or fewer matches whole words only ("ci" is not "cilt")', async () => {
+  const sessions = [
+    sess('cilt-1', [msg(0, 'user', 'cilt bakimi notes')], { title: 'Skin notes' }),
+    sess('ci-1', [msg(0, 'user', 'the ci pipeline notes')], { title: 'Build notes' }),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const text = await searchText(sessions, { query: 'ci' }, search);
+    assert.ok(text.includes('ci-1') && !text.includes('cilt-1'), `${label}: ${text}`);
+  });
+});
+
+test('sessions_search: English suffixes match the stem ("failures" finds "failure"; "failed" finds "failure" and "failing")', async () => {
+  const sessions = [
+    sess('f-1', [msg(0, 'user', 'the build failed twice')], { title: 'Build' }),
+    sess('f-2', [msg(0, 'user', 'a failure in the cache')], { title: 'Cache' }),
+    sess('f-3', [msg(0, 'user', 'nothing relevant')], { title: 'Other' }),
+    sess('f-4', [msg(0, 'user', 'two failing jobs and some failures')], { title: 'Jobs' }),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const plural = await searchText(sessions, { query: 'failures' }, search);
+    assert.ok(plural.includes('f-2') && plural.includes('f-4') && !plural.includes('f-3'), `${label}: ${plural}`);
+    const past = await searchText(sessions, { query: 'failed' }, search);
+    assert.ok(past.includes('f-1') && past.includes('f-2') && past.includes('f-4') && !past.includes('f-3'), `${label}: ${past}`);
+  });
+});
+
+test('sessions_search: "how did we fix the windows ci failures" ranks the CI session above "Fix mission spec numbers"', async () => {
+  const sessions = [
+    sess('mission', [msg(0, 'user', 'numbers for the spec')], { title: 'Fix mission spec numbers' }),
+    sess('ci', [msg(0, 'user', 'the windows ci build had failures, fixed the runner')], { title: 'Windows CI fix' }),
+    sess('other', [msg(0, 'user', 'ci for linux only')], { title: 'Linux CI' }),
+    ...Array.from({ length: 5 }, (_, i) => sess(`pad-${i}`, [msg(0, 'user', `unrelated text ${i}`)], { title: `Pad ${i}` })),
+  ];
+  await bothPaths(sessions, async (search, label) => {
+    const text = await searchText(sessions, { query: 'how did we fix the windows ci failures' }, search);
+    assert.match(firstHit(text), /:ci /, `${label}: ${text}`);
+    assert.ok(text.indexOf(':ci ') < text.indexOf(':mission '), `${label}: ${text}`);
+  });
+});

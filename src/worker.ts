@@ -31,7 +31,7 @@ import { isoSeconds } from './bootstrap.ts';
 import { currentPlatform, shortPath } from './platform.ts';
 import { isObject, stringifySorted } from './session-helpers.ts';
 import { redact } from './redact.ts';
-import { indexRanks, searchKey, type SessionSearch } from './search-index.ts';
+import { containsTerm, fold, indexRanks, normalizeTerms, searchKey, type SessionSearch } from './search-index.ts';
 import { validateSettingsPatch, type Settings } from './settings.ts';
 import { sessionLinks } from './links.ts';
 
@@ -915,7 +915,8 @@ export class WorkerServer {
     const rawTool = (request.query.get('tool') ?? '').trim().toLowerCase();
     const limit = Math.min(Math.max(parseQueryInt(request.query.get('limit'), 25), 1), 100);
     const offset = Math.max(parseQueryInt(request.query.get('offset'), 0), 0);
-    const terms = splitTerms(rawQuery);
+    // Same words as sessions_search (stopwords, Turkish folding, suffix stems), so both surfaces agree.
+    const terms = normalizeTerms(rawQuery);
 
     if (terms.length === 0) return jsonResponse(200, 'OK', { query: rawQuery, hits: [], total: 0 });
 
@@ -938,18 +939,18 @@ export class WorkerServer {
 
       const displayTitle = titles.displayTitle(s);
       const visible = s.messages.filter((m) => !m.isInjected);
-      const titleLower = displayTitle.toLowerCase();
-      const cwdLower = s.cwd.toLowerCase();
-      const idLower = s.sessionId.toLowerCase();
+      const titleLower = fold(displayTitle);
+      const cwdLower = fold(s.cwd);
+      const idLower = fold(s.sessionId);
 
       // matchedTerms is a Set, but terms.length counts duplicates.
       const matchedTerms = new Set<string>();
       let score = 0;
       for (const term of terms) {
-        if (titleLower.includes(term)) {
+        if (containsTerm(titleLower, term)) {
           matchedTerms.add(term);
           score += 6;
-        } else if (cwdLower.includes(term) || idLower.includes(term)) {
+        } else if (containsTerm(cwdLower, term) || containsTerm(idLower, term)) {
           matchedTerms.add(term);
           score += 3;
         }
@@ -959,10 +960,10 @@ export class WorkerServer {
       let bestMsgScore = 0;
       let bestMsgText = '';
       visible.forEach((msg, idx) => {
-        const lower = msg.text.toLowerCase();
+        const lower = fold(msg.text);
         let msgHits = 0;
         for (const term of terms) {
-          if (lower.includes(term)) {
+          if (containsTerm(lower, term)) {
             matchedTerms.add(term);
             msgHits++;
           }

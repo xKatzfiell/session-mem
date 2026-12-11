@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHiddenSessions } from '../api';
 import { useSidebar } from '../app/sidebarContext';
 import type { View } from '../app/useView';
@@ -38,6 +38,33 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
     toast('Every chat continues somewhere.');
   };
 
+  // The logo turns towards the pointer like a face following it. Written straight to the element (no re-render per move).
+  const face = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = face.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const onMove = (event: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = el.getBoundingClientRect();
+        const dx = event.clientX - (box.left + box.width / 2);
+        const dy = event.clientY - (box.top + box.height / 2);
+        // Saturates within ~300px, so it looks at the pointer without swinging wildly across the page.
+        const turn = (d: number) => Math.max(-1, Math.min(1, d / 300));
+        el.style.transform = `perspective(200px) rotateY(${turn(dx) * 28}deg) rotateX(${-turn(dy) * 28}deg) translate(${turn(dx) * 2}px, ${turn(dy) * 2}px)`;
+      });
+    };
+    const onLeave = () => (el.style.transform = '');
+    window.addEventListener('pointermove', onMove);
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
+
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
       {/* The logo is the way back to the chats. The app icon is drawn as is (square, own padding), never cropped or stretched;
@@ -50,16 +77,18 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
         onClick={onLogo}
         className="group mb-2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <img
-          src="/icons/sessionmem.png"
-          alt=""
-          width={32}
-          height={32}
-          className={`block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_1px_3px_color-mix(in_oklab,var(--color-accent)_30%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-reduce:transition-none ${spin ? 'motion-safe:animate-logo-spin' : 'motion-safe:animate-logo-nudge'}`}
-          onAnimationEnd={(event) => {
-            if (event.animationName === 'logo-spin') setSpin(false);
-          }}
-        />
+        <span ref={face} className="block transition-transform duration-fast ease-out">
+          <img
+            src="/icons/sessionmem.png"
+            alt=""
+            width={32}
+            height={32}
+            className={`block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_1px_3px_color-mix(in_oklab,var(--color-accent)_30%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-reduce:transition-none ${spin ? 'motion-safe:animate-logo-spin' : 'motion-safe:animate-logo-nudge'}`}
+            onAnimationEnd={(event) => {
+              if (event.animationName === 'logo-spin') setSpin(false);
+            }}
+          />
+        </span>
       </button>
       {/* On phones the sidebar is a drawer; the logo above opens it. */}
       {!compact && (

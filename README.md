@@ -184,6 +184,10 @@ node dist/cli.js version
 - CI (`.github/workflows/ci.yml`) runs typecheck, tests, build and a CLI smoke test on macOS 15, Ubuntu 24.04 and Windows, with Node 22 and 24.
 - Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which attaches the `npm pack` tarball to a GitHub Release.
 
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 ## Star History
 
 <a href="https://www.star-history.com/?repos=xkatzfiell%2Fsession-mem&type=date&legend=top-left">

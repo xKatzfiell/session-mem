@@ -43,8 +43,8 @@ Claims about SessionMem come from this repository. The code file is named in eac
 | Secret handling | Masks `<private>` blocks and secret-like tokens in every output (MCP, worker JSON, handoffs) | Removes `<private>` blocks before storage, search and Cloud Sync | SessionMem: `src/redact.ts`. claude-mem: README "What You Get" |
 | Telemetry | None. No outbound requests in the source (`src/`) | On by default, PostHog, opt-out with `npx claude-mem telemetry disable` or `DO_NOT_TRACK` | claude-mem: telemetry, intro and "What is collected" |
 | Cloud | None | Optional Cloud Sync, optional sign-in, optional paid observer | claude-mem: README "Quick Start" and "Cloud Sync" link |
-| License | Not yet specified in this repository (no `LICENSE` file) | Apache-2.0 | claude-mem: `LICENSE`, `package` `license` |
-| Maturity | `2.0.0-alpha.0`, not on npm, private repository | `17.3.5`, published to npm, documentation site | package and README |
+| License | MIT (`LICENSE`) | Apache-2.0 | claude-mem: `LICENSE`, `package` `license` |
+| Maturity | `2.0.0-alpha.0`, not on npm yet | `17.3.5`, published to npm, documentation site | package and README |
 
 ## Scope: which agents
 
@@ -133,7 +133,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 ## Maturity and project
 
 - **claude-mem** is at version 17.3.5 (package), is Apache-2.0 (LICENSE), has a documentation site, Discord and a published npm package. The README also shows star-history images, but the fetched files contain no star count, so no number is given here.
-- **SessionMem** is `2.0.0-alpha.0`, in a private repository, with no license file yet.
+- **SessionMem** is `2.0.0-alpha.0`, MIT licensed, not yet on npm.
 
 ## When claude-mem is the better choice
 
@@ -161,7 +161,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 - No semantic search and no summaries. Search is keyword and stem based.
 - No automatic injection into new sessions, except the opt-in Claude Code SessionStart hook.
 - The MCP server is read-only. Agents cannot save notes through it.
-- Alpha release, not on npm, private repository, no license file yet.
+- Alpha release, not on npm yet.
 - The UI's CSP allows same-origin scripts and styles only, so there is no inline code.
 
 ## Not verified

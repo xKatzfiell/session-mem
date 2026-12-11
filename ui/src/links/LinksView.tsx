@@ -1,20 +1,31 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useLinks, type LinksResponse } from '../api';
 import { useSelection } from '../app/selection';
 import { ViewFrame } from '../app/ViewFrame';
 import { useDelayedFlag } from '../app/useDelayedFlag';
-import { Button, EmptyState, Skeleton } from '../components/ui';
+import { Button, EmptyState, Segmented, Skeleton } from '../components/ui';
+import { LinksGraph } from './LinksGraph';
 
 type LinkSession = LinksResponse['sessions'][number];
+type LinksMode = 'graph' | 'list';
 
 const DATE = { year: 'numeric', month: 'short', day: 'numeric' } as const;
+const MODES: ReadonlyArray<{ value: LinksMode; label: string }> = [
+  { value: 'graph', label: 'Graph' },
+  { value: 'list', label: 'List' },
+];
 
 export function LinksView() {
   const { data, error, loading, reload } = useLinks();
   const showSkeleton = useDelayedFlag(loading && data === null);
+  const [mode, setMode] = useState<LinksMode>('graph');
+  const graph = mode === 'graph' && data !== null && data.links.length > 0;
 
   let body: ReactNode;
-  if (!data) {
+  if (graph && data) {
+    body = <LinksGraph data={data} />;
+  } else if (!data) {
     body = error ? (
       <div role="alert">
         <EmptyState title="Couldn't load linked chats" description={error} action={<Button onClick={reload}>Try again</Button>} />
@@ -48,8 +59,9 @@ export function LinksView() {
     );
   }
 
+  const toggle = data && data.links.length > 0 ? <Segmented label="Linked chats display" value={mode} options={MODES} onChange={setMode} /> : undefined;
   return (
-    <ViewFrame title="Links">
+    <ViewFrame title="Links" actions={toggle} fill={graph}>
       {body}
     </ViewFrame>
   );

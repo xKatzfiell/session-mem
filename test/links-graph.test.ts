@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGraph } from '../ui/src/links/graphModel.ts';
+import { createSim } from '../ui/src/links/forceLayout.ts';
+
+const session = (id: string, title: string) => ({ id, title, tool: 'claude', toolName: 'Claude', updatedAt: 1_700_000_000 });
+
+test('buildGraph draws MCP reads from the reader and counts degree', () => {
+  const graph = buildGraph({
+    sessions: [session('a', 'A'), session('b', 'B'), session('c', 'C')],
+    links: [
+      { from: 'a', to: 'b', kind: 'transfer', at: 100 },
+      { from: 'c', to: 'a', kind: 'mcp-read' }, // data flows from c (read) into a (reader)
+      { from: 'a', to: 'zz', kind: 'transfer' }, // unknown end: skipped
+    ],
+  });
+  assert.equal(graph.edges.length, 2);
+  const [transfer, read] = graph.edges;
+  assert.deepEqual([graph.nodes[transfer!.source]!.id, graph.nodes[transfer!.target]!.id], ['a', 'b']);
+  assert.deepEqual([graph.nodes[read!.source]!.id, graph.nodes[read!.target]!.id], ['a', 'c']);
+  assert.equal(transfer!.at, 100);
+  assert.deepEqual(graph.nodes.map((n) => n.degree), [2, 1, 1]);
+  assert.ok(graph.nodes[0]!.radius > graph.nodes[1]!.radius);
+});
+
+test('createSim settles with a linked pair near the spring length', () => {
+  const ids = ['a', 'b', 'c'];
+  const sim = createSim(ids, [14, 14, 14], [{ source: 0, target: 1 }]);
+  let ticks = 0;
+  while (sim.tick() && ticks < 1000) ticks++;
+  assert.ok(ticks < 1000, 'layout should cool down');
+  const [a, b, c] = sim.nodes;
+  const dist = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
+  // The spring rests at 110 units. Repulsion from c only stretches it a little.
+  assert.ok(dist(a!, b!) > 60 && dist(a!, b!) < 160, `linked pair at ${dist(a!, b!).toFixed(0)}`);
+  assert.ok(Number.isFinite(dist(a!, c!)));
+});

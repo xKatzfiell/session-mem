@@ -35,3 +35,13 @@ test('createSim settles with a linked pair near the spring length', () => {
   assert.ok(dist(a!, b!) > 60 && dist(a!, b!) < 160, `linked pair at ${dist(a!, b!).toFixed(0)}`);
   assert.ok(Number.isFinite(dist(a!, c!)));
 });
+
+test('createSim puts the most-linked chat nearest the centre', () => {
+  // A star of four leaves plus a separate pair; the hub is listed last, so only the degree ranking can centre it.
+  const ids = ['x', 'y', 'a', 'b', 'c', 'd', 'hub'];
+  const edges = [{ source: 0, target: 1 }, ...[2, 3, 4, 5].map((t) => ({ source: 6, target: t }))];
+  const sim = createSim(ids, ids.map(() => 14), edges);
+  for (let i = 0; i < 1000 && sim.tick(); i++);
+  const fromCentre = sim.nodes.map((n) => Math.hypot(n.x, n.y));
+  assert.equal(fromCentre.indexOf(Math.min(...fromCentre)), 6);
+});

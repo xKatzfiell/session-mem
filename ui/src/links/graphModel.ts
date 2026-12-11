@@ -33,9 +33,9 @@ export interface GraphModel {
   indexOf: ReadonlyMap<string, number>;
 }
 
-/** Node radius grows with the number of links on the chat, capped so hubs stay readable. */
-export function nodeRadius(degree: number): number {
-  return Math.min(26, 14 + 3 * Math.sqrt(degree));
+/** Node radius grows with the chat's share of the busiest chat's links, so the most-linked chat is clearly biggest. */
+export function nodeRadius(degree: number, maxDegree: number): number {
+  return 14 + 24 * (degree / Math.max(1, maxDegree));
 }
 
 export function nodeTitle(session: LinkSession | undefined, id: string): string {
@@ -58,9 +58,10 @@ export function buildGraph(data: LinksData): GraphModel {
     degree[target] = (degree[target] ?? 0) + 1;
   }
 
+  const maxDegree = Math.max(1, ...degree);
   const nodes = sessions.map((s, i) => {
     const d = degree[i] ?? 0;
-    return { id: s.id, title: nodeTitle(s, s.id), tool: s.tool, toolName: s.toolName || s.tool, updatedAt: s.updatedAt, degree: d, radius: nodeRadius(d) };
+    return { id: s.id, title: nodeTitle(s, s.id), tool: s.tool, toolName: s.toolName || s.tool, updatedAt: s.updatedAt, degree: d, radius: nodeRadius(d, maxDegree) };
   });
   return { nodes, edges, indexOf };
 }

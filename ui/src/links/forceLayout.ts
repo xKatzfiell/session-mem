@@ -26,8 +26,8 @@ export interface ForceSim {
   reheat(alpha?: number): void;
 }
 
-const CHARGE = 9000; // repulsion strength, scaled by the cooling alpha
-const LINK_DISTANCE = 150;
+const CHARGE = 20000; // repulsion strength, scaled by the cooling alpha
+const LINK_DISTANCE = 190;
 const LINK_STRENGTH = 0.08;
 const CENTER_PULL = 0.03;
 const VELOCITY_DECAY = 0.6;
@@ -36,11 +36,22 @@ const ALPHA_DECAY = 0.035;
 // Spread the starting points on a golden-angle spiral so the first frame has no overlaps and no randomness.
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
-/** Nodes start on a spiral around the origin. Edges reference nodes by index. */
+/**
+ * Nodes start on a spiral around the origin, most-linked first, and hubs feel a stronger centre pull, so the graph
+ * opens outward from its busiest chats. Edges reference nodes by index.
+ */
 export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): ForceSim {
+  const degree = ids.map(() => 0);
+  for (const e of edges) {
+    degree[e.source] = (degree[e.source] ?? 0) + 1;
+    degree[e.target] = (degree[e.target] ?? 0) + 1;
+  }
+  const maxDegree = Math.max(1, ...degree);
+  const rank = new Map(ids.map((_, i) => i).sort((a, b) => degree[b]! - degree[a]! || a - b).map((node, r) => [node, r] as const));
+  const pull = degree.map((d) => CENTER_PULL * (1 + 2 * (d / maxDegree)));
   const nodes: LayoutNode[] = ids.map((id, i) => {
-    const r = 30 * Math.sqrt(i + 1);
-    const angle = i * GOLDEN_ANGLE;
+    const r = 30 * Math.sqrt(rank.get(i)! + 1);
+    const angle = rank.get(i)! * GOLDEN_ANGLE;
     return { id, radius: radii[i] ?? 12, x: r * Math.cos(angle), y: r * Math.sin(angle), vx: 0, vy: 0, fx: null, fy: null };
   });
   let alpha = 1;
@@ -81,9 +92,9 @@ export function createSim(ids: string[], radii: number[], edges: LayoutEdge[]): 
     }
 
     // Centre pull keeps disconnected groups from drifting away.
-    for (const n of nodes) {
-      n.vx -= n.x * CENTER_PULL * alpha;
-      n.vy -= n.y * CENTER_PULL * alpha;
+    for (const [i, n] of nodes.entries()) {
+      n.vx -= n.x * pull[i]! * alpha;
+      n.vy -= n.y * pull[i]! * alpha;
       if (n.fx !== null && n.fy !== null) {
         n.x = n.fx;
         n.y = n.fy;

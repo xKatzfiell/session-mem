@@ -355,7 +355,8 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
                   strokeDasharray={transfer ? undefined : '5 4'}
                   markerEnd={transfer ? 'url(#links-arrow-transfer)' : 'url(#links-arrow-mcp-read)'}
                 />
-                <text
+                {/* Labels only for the spotlighted node's edges: always-on labels collide; the legend explains the line styles. */}
+                {spotIndex !== null && lit && <text
                   x={(x1 + x2) / 2}
                   y={(y1 + y2) / 2 - 6}
                   textAnchor="middle"
@@ -364,7 +365,7 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
                   style={HALO}
                 >
                   {EDGE_LABEL[edge.kind]}
-                </text>
+                </text>}
               </g>
             );
           })}

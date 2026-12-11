@@ -53,7 +53,7 @@ export function SessionRow({ item, selected, bulk, checked, onOpen, onPin, onHid
   const rowClass = selected || checked ? 'bg-active' : 'hover:bg-subtle';
 
   return (
-    <li className={`group flex min-w-0 items-center rounded-md ${rowClass}`}>
+    <li className={`group relative flex min-w-0 items-center rounded-md ${rowClass}`}>
       <button
         type="button"
         data-row-id={item.id}
@@ -95,7 +95,8 @@ export function SessionRow({ item, selected, bulk, checked, onOpen, onPin, onHid
       </button>
       {!bulk && (
         <div
-          className={`flex shrink-0 items-center gap-0.5 pr-1 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 ${item.isPinned ? 'opacity-100' : 'opacity-0'}`}
+          // Overlaid on the row's right edge, so hidden actions take no width from the title and meta (the Pinned group already shows pinning).
+          className={`pointer-events-none absolute top-1 right-1 flex items-center gap-0.5 rounded-md opacity-0 transition-opacity duration-fast group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 ${selected || checked ? 'bg-active' : 'bg-subtle'}`}
         >
           <IconButton
             size="sm"

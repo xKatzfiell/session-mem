@@ -26,9 +26,8 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
 
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
-      <div aria-hidden="true" className="mb-2 flex size-8 items-center justify-center rounded-md bg-canvas text-11 font-bold text-accent">
-        SM
-      </div>
+      {/* The app icon as drawn (square, its own padding kept), so it is never cropped or stretched. */}
+      <img src="/icons/sessionmem.png" alt="SessionMem" width={32} height={32} className="mb-2 block size-8 object-contain" />
       {/* On phones the sidebar is a drawer; the Sessions button below opens it. */}
       {!compact && (
         <IconButton label={toggleLabel} aria-expanded={!sidebarHidden} aria-controls="session-sidebar" onClick={onToggleSidebar}>

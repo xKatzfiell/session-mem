@@ -164,6 +164,18 @@ test('sessions_list: agent filter errors, empty results and the 1-call preview',
   assert.ok(!preview.includes('openbot_saved_memories'));
 });
 
+test('built-in defaults: sessions_list 8 rows, sessions_search 5 hits, sessions_read 8 messages', async () => {
+  const many = Array.from({ length: 10 }, (_, i) => sess(`many-${i}`, [
+    msg(0, 'user', 'token question'), msg(1, 'assistant', 'token answer'),
+  ]));
+  const { call } = makeServer({ sessions: many });
+  assert.ok((await call('sessions_list', {})).startsWith('Sessions: showing 8 of 10'));
+  assert.ok((await call('sessions_search', { query: 'token' })).startsWith("Search 'token': showing 5 of 10"));
+  const long = sess('long-defaults-1', Array.from({ length: 10 }, (_, i) => msg(i, 'user', `turn ${i}`)));
+  const read = await makeServer({ sessions: [long] }).call('sessions_read', { session_id: 'long-defaults-1' });
+  assert.ok(read.includes('Messages: #2..#9 of 10'));
+});
+
 test('sessions_list hides disabled agents and OpenBot duplicates', async () => {
   const codex = sess('cx-1', [msg(0, 'user', 'hello')], { tool: 'codex', cwd: '' });
   const obDup = sess('ob-dup', [msg(0, 'user', 'dup')], { tool: 'openbot', isOpenBotManaged: true, modified: DISTANT_PAST });

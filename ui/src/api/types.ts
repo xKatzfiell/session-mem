@@ -1,6 +1,6 @@
 // Wire types come from the worker's own DTOs (src/models.ts, src/settings.ts, src/links.ts).
 // Type-only imports: nothing from the Node side reaches the bundle.
-import type { AITool } from '../../../src/models';
+import type { AITool, SearchResponseDTO as SearchResponseBase } from '../../../src/models';
 import type { SessionLink } from '../../../src/links';
 import type { Settings } from '../../../src/settings';
 
@@ -19,7 +19,6 @@ export type {
   QuotaWindow,
   QuotasResponseDTO,
   SearchHitDTO,
-  SearchResponseDTO,
   SessionDetailDTO,
   SessionDetailEnvelopeDTO,
   SessionsListDTO,
@@ -32,6 +31,11 @@ export type {
   UnhideResponseDTO,
   UsageAnalyticsSnapshot,
 } from '../../../src/models';
+/** GET /api/search: `total` is the number of matches, so the sidebar can page with Load more. */
+export interface SearchResponseDTO extends SearchResponseBase {
+  total: number;
+}
+
 export type { Settings, Theme } from '../../../src/settings';
 export type { SessionLink } from '../../../src/links';
 

@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { deleteSessions, hideSessions, setPinned, type SessionSummaryDTO } from '../api';
+import { deleteSessions, setPinned, type SessionSummaryDTO } from '../api';
+import { hideWithUndo } from '../app/hide';
+import { useSidebar } from '../app/sidebarContext';
 import { ConfirmDialog, useToast } from '../components/ui';
 
 interface PendingDelete {
@@ -25,6 +27,7 @@ export function useSidebarActions(
   dialog: ReactNode;
 } {
   const toast = useToast();
+  const { list } = useSidebar();
   const [pending, setPending] = useState<PendingDelete | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,13 +37,8 @@ export function useSidebarActions(
   };
 
   const hide = async (ids: string[]) => {
-    const res = await hideSessions(ids);
-    if (!res.ok) {
-      toast(res.message || 'Could not hide session', 'error');
-      return;
-    }
-    onRemoved(res.data.hiddenIds);
-    toast(ids.length === 1 ? 'Session hidden' : `${ids.length} sessions hidden`);
+    const res = await hideWithUndo(ids, toast, list.reload);
+    if (res.ok) onRemoved(res.data.hiddenIds);
   };
 
   const askDelete = (ids: string[]) => {

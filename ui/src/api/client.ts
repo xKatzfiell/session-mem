@@ -1,4 +1,4 @@
-const TOKEN_KEY = 'sessionmem_local_token'; // Same key as the legacy UI, so both share one saved token.
+export const TOKEN_KEY = 'sessionmem_local_token'; // Same key as the legacy UI, so both share one saved token.
 
 /** Token from `?token=` (removed from the URL), else the one saved by a previous visit. */
 function readToken(): string {
@@ -18,6 +18,9 @@ function readToken(): string {
 }
 
 export const token = readToken();
+
+/** Fired on window when the token is missing or rejected. The app shows the token dialog. */
+export const AUTH_REQUIRED = 'sessionmem:auth-required';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -41,7 +44,10 @@ export function errorText(error: unknown, fallback: string): string {
 
 /** GET-style request. Throws ApiError on any non-2xx status. */
 export async function request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  if (!token) throw new ApiError(401, 'Missing session token');
+  if (!token) {
+    window.dispatchEvent(new Event(AUTH_REQUIRED));
+    throw new ApiError(401, 'Missing session token');
+  }
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   let body: string | undefined;
   if (init.body !== undefined) {
@@ -50,6 +56,7 @@ export async function request<T>(path: string, init: { method?: string; body?: u
   }
   const res = await fetch(path, { method: init.method ?? 'GET', headers, body, signal: init.signal });
   const json: unknown = await res.json().catch(() => null);
+  if (res.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED));
   if (!res.ok) {
     const server = json && typeof json === 'object' && 'error' in json && typeof json.error === 'string' ? json.error : '';
     throw new ApiError(res.status, server || `Request failed (${res.status})`);

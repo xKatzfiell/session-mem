@@ -1,20 +1,11 @@
 // Session detail: the main column when a session is selected. Header, actions, find, transcript.
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import {
-  deleteSessions,
-  hideSessions,
-  openSession,
-  transferSession,
-  useMutation,
-  useSession,
-  useSessions,
-  type AITool,
-  type SessionDetailDTO,
-  type SessionsListDTO,
-} from '../api';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { deleteSessions, openSession, transferSession, useMutation, useSession, type AITool, type SessionDetailDTO, type SessionsListDTO } from '../api';
 import { AgentIcon } from '../components/AgentIcon';
 import { Button, ConfirmDialog, EmptyState, IconButton, Menu, Skeleton, useToast } from '../components/ui';
 import { useSelection } from '../app/selection';
+import { hideWithUndo } from '../app/hide';
+import { useCompact, useSidebar } from '../app/sidebarContext';
 import { copyText } from './copy';
 import { MessageList, type ActiveMatch } from './MessageList';
 import { escapeRegExp } from './markdown';
@@ -22,15 +13,21 @@ import { escapeRegExp } from './markdown';
 /** Rail-free main column. Nothing renders until the selection is known (it is read from the URL hash). */
 export function SessionView() {
   const { selectedId } = useSelection();
+  const { openDrawer } = useSidebar();
+  const compact = useCompact();
   if (selectedId === null) {
     return (
       <div className="flex flex-1 flex-col">
-        <EmptyState title="Select a session" description="Pick a session in the sidebar to read it here." />
+        <EmptyState
+          title="Select a session"
+          description="Pick a session in the sidebar to read it here."
+          action={compact ? <Button onClick={openDrawer}>Browse sessions</Button> : undefined}
+        />
       </div>
     );
   }
   // Keyed by id: every session starts with fresh find, system-text and window state, and no stale data.
-  return <SessionDetail key={selectedId} id={selectedId} />;
+  return <SessionDetail key={selectedId} id={selectedId} onMenu={compact ? openDrawer : undefined} />;
 }
 
 function formatDate(iso: string): string | null {
@@ -67,22 +64,39 @@ function sessionMarkdown(s: SessionDetailDTO, showSystem: boolean): string {
   return lines.join('\n').trim() + '\n';
 }
 
-function SessionDetail({ id }: { id: string }) {
+function SessionDetail({ id, onMenu }: { id: string; onMenu?: () => void }) {
   const { select } = useSelection();
   const toast = useToast();
   const detail = useSession(id);
-  // Only for deleteMovesToTrash (the worker sends it with the list). limit 1 keeps the payload small.
-  const list = useSessions({ limit: 1 });
+  // The sidebar's list (one request for both): its deleteMovesToTrash says whether delete goes to Trash.
+  const { list } = useSidebar();
   const open = useMutation(openSession);
   const transfer = useMutation(transferSession);
   const remove = useMutation(deleteSessions);
-  const hide = useMutation(hideSessions);
+  const [hiding, setHiding] = useState(false);
+  const findRef = useRef<HTMLInputElement>(null);
 
   const [showSystem, setShowSystem] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [confirming, setConfirming] = useState(false);
+
+  // Alt+Cmd/Ctrl+F opens find (legacy parity). Plain Cmd/Ctrl+F stays with the browser.
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'f' && event.code !== 'KeyF') return;
+      event.preventDefault();
+      setFindOpen(true);
+      window.requestAnimationFrame(() => {
+        findRef.current?.focus();
+        findRef.current?.select();
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const s = detail.data;
   const messages = useMemo(() => s?.messages ?? [], [s]);
@@ -93,6 +107,18 @@ function SessionDetail({ id }: { id: string }) {
   const active = matches[index] ?? null;
 
   if (!s) {
+    // A 404 means the session is gone (hidden elsewhere, moved to Trash, or removed from disk).
+    if (detail.status === 404) {
+      return (
+        <section className="flex flex-1 flex-col">
+          <EmptyState
+            title="Session not found"
+            description="It may have been hidden, moved to Trash, or removed from disk."
+            action={<Button onClick={() => select(null)}>Back to sessions</Button>}
+          />
+        </section>
+      );
+    }
     if (detail.error && !detail.loading) {
       return (
         <section className="flex flex-1 flex-col">
@@ -165,12 +191,10 @@ function SessionDetail({ id }: { id: string }) {
   };
 
   const hideSession = async () => {
-    const result = await hide.run([id]);
-    if (!result.ok) return toast(result.message, 'error');
-    if (result.data.hiddenIds.includes(id)) {
-      toast('Session hidden');
-      select(null);
-    }
+    setHiding(true);
+    const result = await hideWithUndo([id], toast, list.reload);
+    setHiding(false);
+    if (result.ok && result.data.hiddenIds.includes(id)) select(null);
   };
 
   const copyMarkdown = async () => {
@@ -183,8 +207,15 @@ function SessionDetail({ id }: { id: string }) {
   return (
     <section aria-label="Session" className="flex min-h-0 flex-1 flex-col">
       <header className="border-b border-hairline px-6 pb-3 pt-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+        {/* Wraps on phones: the info block and the action row each take their own line when they do not fit. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-[16rem] items-start gap-2">
+            {onMenu && (
+              <IconButton label="Open sessions" className="mt-0.5" onClick={onMenu}>
+                <IconMenu />
+              </IconButton>
+            )}
+            <div className="min-w-0">
             <h1 className="truncate text-16 font-semibold" title={s.title}>{s.title || 'Untitled session'}</h1>
             <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-12 text-secondary">
               <span className="inline-flex items-center gap-1.5">
@@ -192,21 +223,22 @@ function SessionDetail({ id }: { id: string }) {
                 {s.toolName || s.tool}
               </span>
               {s.cwdShort && <span className="max-w-72 truncate font-mono text-11" title={s.cwd}>{s.cwdShort}</span>}
-              {date && <span className="tabular-nums">{date}</span>}
-              <span className="tabular-nums">{visibleCount} {visibleCount === 1 ? 'message' : 'messages'}</span>
+              {date && <span className="whitespace-nowrap tabular-nums">{date}</span>}
+              <span className="whitespace-nowrap tabular-nums">{visibleCount} {visibleCount === 1 ? 'message' : 'messages'}</span>
               {systemCount > 0 && (
                 <Button variant="ghost" size="sm" aria-pressed={showSystem} onClick={() => setShowSystem((v) => !v)}>
                   {showSystem ? 'Hide' : 'Show'} {systemCount} system
                 </Button>
               )}
             </div>
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <IconButton label="Find in transcript" aria-pressed={findOpen} className={findOpen ? 'bg-active text-primary' : ''} onClick={() => (findOpen ? closeFind() : setFindOpen(true))}>
               <IconFind />
             </IconButton>
-            <IconButton label="Hide session" disabled={hide.pending} onClick={hideSession}>
+            <IconButton label="Hide session" disabled={hiding} onClick={hideSession}>
               <IconHide />
             </IconButton>
             {s.canDelete && (
@@ -248,6 +280,7 @@ function SessionDetail({ id }: { id: string }) {
       {findOpen && (
         <div className="flex items-center gap-2 border-b border-hairline bg-surface px-6 py-2">
           <input
+            ref={findRef}
             type="search"
             autoFocus
             value={query}
@@ -307,3 +340,4 @@ const IconTrash = () => <Glyph><path d="M2.5 4.2h11" /><path d="M6 4.2V2.8A.8.8 
 const IconUp = () => <Glyph><path d="M4 9.5L8 5.5l4 4" /></Glyph>;
 const IconDown = () => <Glyph><path d="M4 6.5L8 10.5l4-4" /></Glyph>;
 const IconClose = () => <Glyph><path d="M4 4l8 8M12 4l-8 8" /></Glyph>;
+const IconMenu = () => <Glyph><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /></Glyph>;

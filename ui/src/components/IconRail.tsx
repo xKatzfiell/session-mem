@@ -33,9 +33,15 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
         title="Sessions"
         aria-current={view === 'sessions' ? 'page' : undefined}
         onClick={() => onView('sessions')}
-        className="mb-2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="group mb-2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <img src="/icons/sessionmem.png" alt="" width={32} height={32} className="block size-8 object-contain" />
+        <img
+          src="/icons/sessionmem.png"
+          alt=""
+          width={32}
+          height={32}
+          className="block size-8 object-contain transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
+        />
       </button>
       {/* On phones the sidebar is a drawer; the logo above opens it. */}
       {!compact && (

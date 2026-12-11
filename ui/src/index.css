@@ -113,6 +113,14 @@
     }
   }
 
+  /* Two small nudges after load so people notice the logo is the way back to the chats. */
+  --animate-logo-nudge: logo-nudge 700ms var(--ease-inout) 600ms 2;
+  @keyframes logo-nudge {
+    50% {
+      transform: scale(1.12) rotate(-6deg);
+    }
+  }
+
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }

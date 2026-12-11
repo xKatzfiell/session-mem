@@ -26,7 +26,8 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
 
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
-      {/* The logo is the way back to the chats. The app icon is drawn as is (square, own padding), never cropped or stretched. */}
+      {/* The logo is the way back to the chats. The app icon is drawn as is (square, own padding), never cropped or stretched;
+          a hairline and a soft accent glow follow its rounded shape so it stands out on the dark rail. */}
       <button
         type="button"
         aria-label="Sessions"
@@ -40,7 +41,7 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
           alt=""
           width={32}
           height={32}
-          className="block size-8 object-contain transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
+          className="block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_2px_7px_color-mix(in_oklab,var(--color-accent)_55%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
         />
       </button>
       {/* On phones the sidebar is a drawer; the logo above opens it. */}

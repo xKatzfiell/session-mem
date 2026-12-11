@@ -11,7 +11,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -375,6 +375,24 @@ function epochSeconds(date: Date): number {
 /** `formatISO8601`: "" for the distant past. */
 function modifiedIso(date: Date): string {
   return date.getTime() === DISTANT_PAST.getTime() ? '' : isoSeconds(date);
+}
+
+// File creation time never changes, so it is read once per path.
+const birthCache = new Map<string, string>();
+/** When a single-session file was created ("" when unknown); shared databases say nothing about one chat. */
+function createdIso(session: Session): string {
+  if (!canDelete(session)) return '';
+  let iso = birthCache.get(session.path);
+  if (iso === undefined) {
+    try {
+      const ms = statSync(session.path).birthtimeMs;
+      iso = ms > 0 ? isoSeconds(new Date(ms)) : '';
+    } catch {
+      iso = '';
+    }
+    birthCache.set(session.path, iso);
+  }
+  return iso;
 }
 
 function isAITool(value: string): value is AITool {
@@ -899,6 +917,7 @@ export class WorkerServer {
       cwdShort: shortPath(s.cwd, this.config.homeDir),
       modified: epochSeconds(s.modified),
       modifiedIso: modifiedIso(s.modified),
+      createdIso: createdIso(s),
       messageCount: s.visibleMessageCount,
       canDelete: canDelete(s),
       isPinned: titles.isPinned(s.id),

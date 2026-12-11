@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { AgentIcon } from '../components/AgentIcon';
 import { CheckGlyph, HiddenGlyph, PinGlyph, TrashGlyph } from './icons';
-import { ageLabel, folderLabel } from './format';
+import { ageLabel, anniversaryYears, folderLabel } from './format';
 import { isUnread, markSeen, useSeen } from './unread';
 import { rubber } from './swipe';
 import { RowMenu } from './RowMenu';
@@ -15,6 +15,8 @@ export interface RowData {
   cwdShort: string;
   messageCount: number;
   modifiedIso: string;
+  /** When the chat began (its own file's creation time); "" or absent when unknown. */
+  createdIso?: string;
   isPinned: boolean;
   canDelete: boolean;
   /** Search results only. */
@@ -99,6 +101,7 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
 
   const folder = item.cwdShort ? folderLabel(item.cwdShort) : '';
   const age = ageLabel(item.modifiedIso);
+  const years = anniversaryYears(item.createdIso);
   const rowClass = selected || checked ? 'bg-active' : 'group-hover:bg-subtle';
   const title = item.title || 'Untitled session';
 
@@ -272,6 +275,11 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span className="block min-w-0 flex-1 truncate text-13 text-primary">{title}</span>
+                {years > 0 && (
+                  <span role="img" aria-label={`Started ${years} year${years === 1 ? '' : 's'} ago today`} title={`Started ${years} year${years === 1 ? '' : 's'} ago today`} className="shrink-0 text-12">
+                    🎂
+                  </span>
+                )}
                 {unread && (
                   <span className="size-2 shrink-0 self-center rounded-full bg-unread">
                     <span className="sr-only">Updated</span>

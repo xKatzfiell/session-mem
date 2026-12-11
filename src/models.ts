@@ -312,6 +312,8 @@ export interface SessionSummaryDTO {
   modified: number;
   /** ISO8601 UTC whole seconds; "" when unknown. */
   modifiedIso: string;
+  /** When the session's own file was created (ISO8601); "" for shared databases or when unknown. */
+  createdIso: string;
   messageCount: number;
   canDelete: boolean;
   isPinned: boolean;

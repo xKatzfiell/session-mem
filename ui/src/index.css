@@ -122,6 +122,17 @@
     }
   }
 
+  /* Easter egg: seven quick clicks on the logo. */
+  --animate-logo-spin: logo-spin 900ms var(--ease-inout);
+  @keyframes logo-spin {
+    50% {
+      transform: rotate(180deg) scale(1.25);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
+
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }

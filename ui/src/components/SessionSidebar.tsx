@@ -26,6 +26,7 @@ const toRow = (s: SessionSummaryDTO): RowData => ({
   cwdShort: s.cwdShort,
   messageCount: s.messageCount,
   modifiedIso: s.modifiedIso,
+  createdIso: s.createdIso,
   isPinned: s.isPinned,
   canDelete: s.canDelete,
 });
@@ -41,6 +42,7 @@ function hitRow(hit: SearchHitDTO, known: Map<string, SessionSummaryDTO>, query:
     cwdShort: hit.cwdShort,
     messageCount: hit.messageCount,
     modifiedIso: hit.modifiedIso,
+    createdIso: s?.createdIso,
     isPinned: s?.isPinned ?? false,
     canDelete: s?.canDelete ?? true,
     snippet: hit.snippet,

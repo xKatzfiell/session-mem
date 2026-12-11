@@ -1,8 +1,9 @@
+import { useRef, useState } from 'react';
 import { useHiddenSessions } from '../api';
 import { useSidebar } from '../app/sidebarContext';
 import type { View } from '../app/useView';
 import { QuotaRings } from '../rail/QuotaRings';
-import { IconButton } from './ui';
+import { IconButton, useToast } from './ui';
 import { IconLinks, IconSettings, IconSidebar } from './icons';
 
 interface IconRailProps {
@@ -23,6 +24,19 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
   const { compact, openHidden } = useSidebar();
   const toggleLabel = sidebarHidden ? 'Show sessions (Cmd+B)' : 'Hide sessions (Cmd+B)';
   const hiddenLabel = hiddenCount > 0 ? `Hidden sessions (${hiddenCount})` : 'Hidden sessions';
+  const toast = useToast();
+  // Easter egg: seven clicks within three seconds spin the logo.
+  const clicks = useRef<number[]>([]);
+  const [spin, setSpin] = useState(false);
+  const onLogo = () => {
+    onView('sessions');
+    const now = Date.now();
+    clicks.current = [...clicks.current.filter((t) => now - t < 3000), now];
+    if (clicks.current.length < 7) return;
+    clicks.current = [];
+    setSpin(true);
+    toast('Every chat continues somewhere.');
+  };
 
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
@@ -33,7 +47,7 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
         aria-label="Sessions"
         title="Sessions"
         aria-current={view === 'sessions' ? 'page' : undefined}
-        onClick={() => onView('sessions')}
+        onClick={onLogo}
         className="group mb-2 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <img
@@ -41,7 +55,10 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
           alt=""
           width={32}
           height={32}
-          className="block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_1px_3px_color-mix(in_oklab,var(--color-accent)_30%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
+          className={`block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_1px_3px_color-mix(in_oklab,var(--color-accent)_30%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-reduce:transition-none ${spin ? 'motion-safe:animate-logo-spin' : 'motion-safe:animate-logo-nudge'}`}
+          onAnimationEnd={(event) => {
+            if (event.animationName === 'logo-spin') setSpin(false);
+          }}
         />
       </button>
       {/* On phones the sidebar is a drawer; the logo above opens it. */}

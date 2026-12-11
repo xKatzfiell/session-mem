@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#install">Install</a> •
+  <a href="#usage">Usage</a> •
   <a href="#how-it-works">How it works</a> •
   <a href="#features">Features</a> •
   <a href="#mcp-tools">MCP tools</a> •
@@ -28,6 +29,16 @@
   <a href="#token-cost">Token cost</a> •
   <a href="#development">Development</a> •
   <a href="docs/comparison.md">Comparison</a>
+</p>
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=xkatzfiell%2Fsession-mem&type=date&legend=top-left">
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&theme=dark&legend=top-left" />
+     <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
+     <img alt="Star History Chart" width="600" src="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
+   </picture>
+  </a>
 </p>
 
 ---
@@ -56,6 +67,34 @@ sessionmem serve            # or npx @katzfiell/session-mem serve; prints http:/
 ```
 
 The first visit needs the `?token=` link. The token is saved, so the bare URL works afterwards.
+
+## Usage
+
+### From your agent
+
+After `install`, every agent has the `sessionmem` MCP tools. Just ask in plain words; the agent picks the tool:
+
+- "What did we do in Codex yesterday?"
+- "Find the chat where we decided how to store the token."
+- "Read the last Claude session in this folder and continue where it stopped."
+
+The agent lists or searches first and reads a whole session only when the previews are not enough, so a lookup usually costs one tool call.
+
+### In the browser
+
+Run `sessionmem serve` (or `npx @katzfiell/session-mem serve`) and open the printed link.
+
+1. **Find a chat.** Pick an agent chip to filter, or type in the search box (Cmd/Ctrl+K). Search covers titles, folders and full transcripts. Chats updated since you last opened them have a blue dot.
+2. **Read it.** Click a chat to open it. Cmd/Ctrl+F searches inside it; *Show N system* reveals the injected and system messages.
+3. **Continue it.**
+   - **Resume** reopens the chat in its own agent, in a terminal (the button names it, for example *Resume in Ghostty*).
+   - **Transfer** hands it to another agent: SessionMem writes a handoff summary of the chat and either copies it to the clipboard or saves it as a handoff file, depending on the target. Paste it, or open the file, in the other agent.
+   - **Copy MD** copies the whole chat as Markdown.
+4. **Tidy up.** Swipe a row left (trackpad or touch), right-click it, or press Shift+F10 for Pin, Hide and Delete. Delete moves the files to the Trash after a confirmation; Hidden lists everything you hid and brings it back.
+5. **Explore.**
+   - **Threads** (rail icon) draws how chats connect: which ones were transferred to another agent and which ones read another chat over MCP. Click a node, then *Open chat*.
+   - **Usage** (the quota rings at the bottom of the rail) shows tokens and cost per day and per agent.
+   - **Settings** (gear icon) has sections for agents, privacy, MCP and hooks.
 
 ## Why SessionMem?
 
@@ -197,13 +236,3 @@ node dist/cli.js version
 ## License
 
 MIT, see [LICENSE](LICENSE).
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=xkatzfiell%2Fsession-mem&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
- </picture>
-</a>

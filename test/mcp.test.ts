@@ -227,6 +227,29 @@ test('sessions_search snippet is a window around the first hit with ellipses', a
   assert.ok(matchLine.endsWith('…'));
 });
 
+test('sessions_read: an ambiguous raw id or prefix errors and names the full ids; a full id still reads', async () => {
+  const a = sess('dup-session-1', [msg(0, 'user', 'first copy')], { id: 'claude:standard:dup-session-1' });
+  const b = sess('dup-session-1', [msg(0, 'user', 'second copy')], { id: 'claude:standard:dup-session-1#0badf00d' });
+  const { call } = makeServer({ sessions: [a, b] });
+  const raw = await call('sessions_read', { session_id: 'dup-session-1' });
+  assert.ok(raw.startsWith("Ambiguous session 'dup-session-1' matches 2 sessions:"), raw);
+  assert.ok(raw.includes('claude:standard:dup-session-1#0badf00d'));
+  assert.ok((await call('sessions_read', { session_id: 'dup-sess' })).startsWith("Ambiguous session 'dup-sess'"));
+  assert.ok((await call('sessions_read', { session_id: 'claude:standard:dup-session-1#0badf00d' })).includes('second copy'));
+  assert.ok((await call('sessions_read', { session_id: 'claude:standard:dup-session-1' })).includes('first copy'));
+});
+
+test('empty sessions (no visible messages) are hidden from sessions_list and sessions_search but readable by id', async () => {
+  const empty = sess('empty-sess-0001', [msg(0, 'user', '<openbot_context>only context</openbot_context>', true)], {
+    title: 'Context only',
+  });
+  const { call } = makeServer({ sessions: [claudeSession, empty] });
+  assert.ok(!(await call('sessions_list', { limit: 25 })).includes('empty-sess-0001'));
+  assert.equal(await call('sessions_search', { query: 'context only' }), "No sessions matched 'context only'.");
+  const read = await call('sessions_read', { session_id: 'empty-sess-0001', include_injected: true });
+  assert.ok(read.includes('only context'));
+});
+
 test('sessions_read: prefix id, injected context stripped, around_message and Pagination', async () => {
   const { call } = makeServer({ sessions: [claudeSession] });
   const text = await call('sessions_read', { session_id: 'sess-abcdef', around_message: 1, limit: 2 });

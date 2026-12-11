@@ -1,6 +1,7 @@
 // loadAll: runs every agent reader and merges
 // the results, newest first. A reader that throws is logged to stderr and skipped, never fatal.
 
+import { createHash } from 'node:crypto';
 import type { Session } from './models.ts';
 import { sessionLocations, type SessionLocations } from './platform.ts';
 import { claudeSessions } from './readers/claude.ts';
@@ -43,5 +44,14 @@ export function loadAll(
       process.stderr.write(`sessionmem: ${name} reader failed: ${error instanceof Error ? error.message : String(error)}\n`);
     }
   }
-  return combined.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+  const newestFirst = combined.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+  // The newest file keeps its composite id (so pins and titles still apply); later copies of the same id get a path-derived suffix.
+  const seen = new Set<string>();
+  return newestFirst.map((s) => {
+    if (!seen.has(s.id)) {
+      seen.add(s.id);
+      return s;
+    }
+    return { ...s, id: `${s.id}#${createHash('sha256').update(s.path).digest('hex').slice(0, 8)}` };
+  });
 }

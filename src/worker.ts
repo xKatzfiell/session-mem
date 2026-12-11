@@ -803,7 +803,10 @@ export class WorkerServer {
   // MARK: Handlers
 
   private async handleListSessions(request: ParsedRequest): Promise<WorkerResponse> {
-    const { sessions, titles } = await this.loadSnapshot();
+    const snapshot = await this.loadSnapshot();
+    const titles = snapshot.titles;
+    // Sessions with no visible messages stay readable by id (GET /api/sessions/{id}) but are not listed.
+    const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     const rawTool = (request.query.get('tool') ?? '').trim().toLowerCase();
     const query = (request.query.get('q') ?? '').trim();
     const limit = Math.min(Math.max(parseQueryInt(request.query.get('limit'), 100), 1), 500);
@@ -873,7 +876,9 @@ export class WorkerServer {
       toolFilter = rawTool;
     }
 
-    const { sessions, titles } = await this.loadSnapshot();
+    const snapshot = await this.loadSnapshot();
+    const titles = snapshot.titles;
+    const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
     const ranks = indexRanks(this.deps.search, terms);
     const pool = ranks === undefined ? sessions : sessions.filter((s) => ranks.has(searchKey(s)));

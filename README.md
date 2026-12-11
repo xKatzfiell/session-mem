@@ -70,6 +70,11 @@ The first visit needs the `?token=` link. The token is saved, so the bare URL wo
 
 ## Usage
 
+<p align="center">
+  <img src="docs/demo.gif" alt="SessionMem web UI demo: filter by agent, full-text search, open a chat, swipe a row for Pin, Hide and Trash, the Threads graph, and Usage" width="900">
+</p>
+<p align="center"><sub>Filter by agent → full-text search → open a chat → swipe for Pin / Hide / Trash → Threads → Usage. Demo data, not real sessions.</sub></p>
+
 ### From your agent
 
 After `install`, every agent has the `sessionmem` MCP tools. Just ask in plain words; the agent picks the tool:

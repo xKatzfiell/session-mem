@@ -96,7 +96,7 @@ function cliScriptPath(): string {
 }
 
 /**
- * `npx session-mem install` runs from npm's npx cache, which npm may clear; agents would then point at a missing
+ * `npx @katzfiell/session-mem install` runs from npm's npx cache, which npm may clear; agents would then point at a missing
  * file. So a script inside a `_npx` folder is first copied (package.json, dist, web; no runtime deps) to `appDir`.
  */
 export function stableScript(script: string, appDir: string): string {

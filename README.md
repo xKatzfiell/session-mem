@@ -34,22 +34,22 @@
 Requires **Node.js 22.13 or newer**. One command on macOS, Linux and Windows registers SessionMem with every supported agent it finds on this machine:
 
 ```sh
-npx session-mem install
+npx @katzfiell/session-mem install
 ```
 
 Want the `sessionmem` command in your terminal too? Install it globally instead:
 
 ```sh
-npm i -g session-mem
+npm i -g @katzfiell/session-mem
 sessionmem install
 ```
 
-Undo with `npx session-mem uninstall` (and `npm rm -g session-mem` if you installed globally). Release tarballs with `SHA256SUMS.txt` are on the GitHub Releases page.
+Undo with `npx @katzfiell/session-mem uninstall` (and `npm rm -g @katzfiell/session-mem` if you installed globally). Release tarballs with `SHA256SUMS.txt` are on the GitHub Releases page.
 
 Open the web UI:
 
 ```sh
-sessionmem serve            # or npx session-mem serve; prints http://127.0.0.1:<port>/?token=...
+sessionmem serve            # or npx @katzfiell/session-mem serve; prints http://127.0.0.1:<port>/?token=...
 ```
 
 The first visit needs the `?token=` link. The token is saved, so the bare URL works afterwards.

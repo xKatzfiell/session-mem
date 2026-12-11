@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Message } from '../src/models.ts';
 import {
   appendUserMessages,
+  sessionsReadRef,
   cleanNativeTitle,
   cleanPromptForTitle,
   extractTextContent,
@@ -291,4 +292,20 @@ test('sqliteRows returns [] for a missing database or a bad query, never throws'
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('sessionsReadRef matches every SessionMem sessions_read spelling and reads the id from object or JSON args', () => {
+  const args = { session_id: 'claude:standard:abc' };
+  for (const name of ['mcp__sessionmem__sessions_read', 'mcp_sessionmem_sessions_read', 'sessionmem__sessions_read', 'sessionmem.sessions_read']) {
+    assert.equal(sessionsReadRef(name, args), 'claude:standard:abc', name);
+    assert.equal(sessionsReadRef(name, JSON.stringify(args)), 'claude:standard:abc', `${name} as JSON text`);
+  }
+  assert.equal(sessionsReadRef('mcp__sessionmem__sessions_search', args), undefined);
+  assert.equal(sessionsReadRef('mcp__othersessionmem__sessions_read', args), undefined);
+  assert.equal(sessionsReadRef('sessions_read', args), undefined);
+  assert.equal(sessionsReadRef(undefined, args), undefined);
+  assert.equal(sessionsReadRef('mcp__sessionmem__sessions_read', {}), undefined);
+  assert.equal(sessionsReadRef('mcp__sessionmem__sessions_read', { session_id: '' }), undefined);
+  assert.equal(sessionsReadRef('mcp__sessionmem__sessions_read', '{not json'), undefined);
+  assert.equal(sessionsReadRef('mcp__sessionmem__sessions_read', '["a"]'), undefined);
 });

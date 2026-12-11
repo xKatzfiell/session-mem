@@ -18,21 +18,19 @@ import {
   optObject,
   optString,
   lastPathComponent,
+  sessionsReadRef,
 } from '../session-helpers.ts';
 
 const claudeSessionCache = new FileMemoCache<Session>();
-
-/** The SessionMem MCP tool that reads one session; its `session_id` argument links the two chats. */
-const SESSIONMEM_READ_TOOL = 'mcp__sessionmem__sessions_read';
 
 /** `session_id` arguments of the SessionMem `sessions_read` tool_use blocks in an assistant turn. */
 function sessionsReadRefs(content: unknown): string[] {
   if (!Array.isArray(content)) return [];
   const refs: string[] = [];
   for (const part of content) {
-    if (!isObject(part) || part.type !== 'tool_use' || part.name !== SESSIONMEM_READ_TOOL) continue;
-    const id = isObject(part.input) ? part.input.session_id : undefined;
-    if (typeof id === 'string' && id !== '') refs.push(id);
+    if (!isObject(part) || part.type !== 'tool_use') continue;
+    const id = sessionsReadRef(part.name, part.input);
+    if (id !== undefined) refs.push(id);
   }
   return refs;
 }

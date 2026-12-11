@@ -63,6 +63,8 @@ export function SessionSidebar() {
   const query = useDebounced(input.trim(), 180);
   const [collapsed, toggleGroup] = useCollapsedGroups();
   const [bulk, setBulk] = useState(false);
+  // One row at a time can show its swipe actions. Cleared by outside taps, scrolling, Escape, and picking a row.
+  const [swipeId, setSwipeId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const anchor = useRef<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -128,6 +130,17 @@ export function SessionSidebar() {
     select(first.id, { replace: true });
   }, [sessions, selectedId, select]);
 
+  useEffect(() => {
+    if (!swipeId) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(`[data-swipe-row="${CSS.escape(swipeId)}"]`)) return;
+      setSwipeId(null);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [swipeId]);
+
   // The drawer moves focus to search when it opens (legacy parity).
   useEffect(() => {
     if (compact && drawerOpen) searchRef.current?.focus();
@@ -164,6 +177,7 @@ export function SessionSidebar() {
 
   // Picking a session on a phone closes the drawer, as in the legacy UI.
   const pick = (id: string) => {
+    setSwipeId(null);
     select(id);
     if (compact) closeDrawer();
   };
@@ -246,7 +260,8 @@ export function SessionSidebar() {
         event.preventDefault();
         moveSelection(event.key === 'ArrowDown' ? 1 : -1);
       } else if (event.key === 'Escape') {
-        if (compact && drawerOpen) closeDrawer();
+        if (swipeId) setSwipeId(null);
+        else if (compact && drawerOpen) closeDrawer();
         else if (bulk) exitBulk();
       }
     };
@@ -297,7 +312,7 @@ export function SessionSidebar() {
         {sessions && <AgentChips tools={list.data?.tools ?? []} value={tool} onChange={(next) => setTool(next as AITool | '')} />}
       </header>
 
-      <div className="flex-1 overflow-y-auto px-2 pb-3">
+      <div className="flex-1 overflow-y-auto px-2 pb-3" onScroll={() => setSwipeId(null)}>
         <SessionList
           error={error}
           loaded={sessions !== null}
@@ -319,6 +334,8 @@ export function SessionSidebar() {
           onPin={(id, pinned) => void actions.pin([id], pinned)}
           onHide={(id) => void actions.hide([id])}
           onDelete={(id) => actions.askDelete([id])}
+          swipeId={swipeId}
+          onSwipe={(id, open) => setSwipeId((cur) => (open ? id : cur === id ? null : cur))}
         />
         {hits && hitCount < matchTotal && (
           <div className="flex justify-center pt-2">

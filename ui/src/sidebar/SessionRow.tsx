@@ -1,8 +1,8 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { AgentIcon } from '../components/AgentIcon';
-import { IconButton, Menu } from '../components/ui';
-import { CheckGlyph, MoreGlyph, PinGlyph } from './icons';
+import { CheckGlyph, HiddenGlyph, PinGlyph, TrashGlyph } from './icons';
 import { ageLabel, folderLabel } from './format';
+import { RowMenu } from './RowMenu';
 
 /** What a row shows. Built from a session summary, or from a search hit merged with its summary. */
 export interface RowData {
@@ -25,11 +25,20 @@ interface SessionRowProps {
   selected: boolean;
   bulk: boolean;
   checked: boolean;
+  /** The swipe actions are open on this row. The list keeps at most one row open. */
+  swipeOpen: boolean;
+  onSwipeChange: (open: boolean) => void;
   onOpen: (event: MouseEvent) => void;
   onPin: () => void;
   onHide: () => void;
   onDelete: () => void;
 }
+
+const ACTION_WIDTH = 72; // px, one revealed button (w-18)
+const SNAP = 0.4; // fraction of the actions' width a release must pass to open
+const FLICK = 0.5; // px per ms
+const SLOP = 6; // px a pointer must move before it claims a horizontal or vertical gesture
+const WHEEL_IDLE = 150; // ms without trackpad wheel input before a sideways swipe settles
 
 /** Splits text on the query and wraps the matches in <mark>. Plain React nodes, so no HTML is injected. */
 function highlight(text: string, query: string | undefined): ReactNode {
@@ -46,87 +55,248 @@ function highlight(text: string, query: string | undefined): ReactNode {
   );
 }
 
-/** One session in the sidebar. Click selects it (or toggles it in bulk mode). Pin and More appear on hover or focus. */
-export function SessionRow({ item, selected, bulk, checked, onOpen, onPin, onHide, onDelete }: SessionRowProps) {
+/** Offset past either end resists the finger (a third of the distance). Past the right edge it barely moves. */
+function rubber(x: number, width: number): number {
+  if (x > 0) return Math.min(x * 0.2, 8);
+  if (x < -width) return -width + (x + width) * 0.3;
+  return x;
+}
+
+/** The on-screen x of an element, so a new gesture starts from wherever an animation has got to. */
+function readX(el: HTMLElement | null): number {
+  if (!el) return 0;
+  const transform = getComputedStyle(el).transform;
+  return transform && transform !== 'none' ? new DOMMatrix(transform).m41 : 0;
+}
+
+interface Drag {
+  id: number;
+  x0: number;
+  y0: number;
+  base: number;
+  raw: number;
+  lastX: number;
+  lastT: number;
+  velocity: number;
+  horizontal: boolean;
+}
+
+/**
+ * One session in the sidebar. Click selects it (or toggles it in bulk mode).
+ * Swipe left (touch, pen or trackpad) reveals Pin, Hide and Move to Trash. Right-click, Shift+F10 or the ContextMenu key opens the same actions as a menu.
+ */
+export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeChange, onOpen, onPin, onHide, onDelete }: SessionRowProps) {
+  const [row, setRow] = useState<HTMLLIElement | null>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const [dragX, setDragX] = useState<number | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const drag = useRef<Drag | null>(null);
+  const wheel = useRef<{ raw: number; timer: number } | null>(null);
+  // Set when a swipe ends, so the click that follows it does not also open or close the row.
+  const swiped = useRef(false);
+
   const folder = item.cwdShort ? folderLabel(item.cwdShort) : '';
   const age = ageLabel(item.modifiedIso);
-  const rowClass = selected || checked ? 'bg-active' : 'hover:bg-subtle';
+  const rowClass = selected || checked ? 'bg-active' : 'group-hover:bg-subtle';
+  const title = item.title || 'Untitled session';
+
+  const actions = [
+    { id: 'pin', label: item.isPinned ? 'Unpin' : 'Pin', short: item.isPinned ? 'Unpin' : 'Pin', tone: 'bg-accent text-canvas', icon: <PinGlyph />, run: onPin },
+    { id: 'hide', label: 'Hide', short: 'Hide', tone: 'bg-active text-primary', icon: <HiddenGlyph />, run: onHide },
+    ...(item.canDelete
+      ? [{ id: 'delete', label: 'Move to Trash', short: 'Trash', tone: 'bg-danger text-canvas', icon: <TrashGlyph />, run: onDelete }]
+      : []),
+  ];
+  const width = actions.length * ACTION_WIDTH;
+  const x = dragX ?? (swipeOpen ? -width : 0);
+
+  // Ends a gesture: it opens on a fast flick left, closes on a flick right, otherwise by how far it got.
+  const settle = (raw: number, velocity: number) => {
+    const open = velocity < -FLICK ? true : velocity > FLICK ? false : -raw >= width * SNAP;
+    setDragX(null);
+    onSwipeChange(open);
+    swiped.current = true;
+    window.setTimeout(() => (swiped.current = false), 300);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLLIElement>) => {
+    if (bulk || event.pointerType === 'mouse' || !event.isPrimary) return;
+    const base = readX(content);
+    drag.current = { id: event.pointerId, x0: event.clientX, y0: event.clientY, base, raw: base, lastX: event.clientX, lastT: event.timeStamp, velocity: 0, horizontal: false };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLLIElement>) => {
+    const d = drag.current;
+    if (!d || event.pointerId !== d.id) return;
+    const dx = event.clientX - d.x0;
+    const dy = event.clientY - d.y0;
+    if (!d.horizontal) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return;
+      // Vertical wins: leave the gesture to the list's scroll.
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        drag.current = null;
+        return;
+      }
+      d.horizontal = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if (event.timeStamp > d.lastT) {
+      d.velocity = (event.clientX - d.lastX) / (event.timeStamp - d.lastT);
+      d.lastX = event.clientX;
+      d.lastT = event.timeStamp;
+    }
+    d.raw = d.base + dx;
+    setDragX(rubber(d.raw, width));
+  };
+
+  const onPointerEnd = (event: PointerEvent<HTMLLIElement>) => {
+    const d = drag.current;
+    if (!d || event.pointerId !== d.id) return;
+    drag.current = null;
+    if (d.horizontal) settle(d.raw, d.velocity);
+  };
+
+  // Trackpad: a sideways two-finger swipe moves the row. Native listener, so the event can be cancelled
+  // (React's wheel listener is passive, and the browser would otherwise navigate back or forward).
+  useEffect(() => {
+    if (!row || bulk) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!content || Math.abs(event.deltaX) <= Math.abs(event.deltaY) || drag.current) return;
+      event.preventDefault();
+      const w = wheel.current ?? { raw: readX(content), timer: 0 };
+      w.raw -= event.deltaX;
+      wheel.current = w;
+      setDragX(rubber(w.raw, width));
+      window.clearTimeout(w.timer);
+      w.timer = window.setTimeout(() => {
+        wheel.current = null;
+        settle(w.raw, 0);
+      }, WHEEL_IDLE);
+    };
+    row.addEventListener('wheel', onWheel, { passive: false });
+    return () => row.removeEventListener('wheel', onWheel);
+  });
+
+  const openMenu = () => {
+    onSwipeChange(false);
+    setMenuOpen(true);
+  };
+  const closeMenu = (restoreFocus: boolean) => {
+    setMenuOpen(false);
+    if (restoreFocus) content?.querySelector<HTMLElement>('[data-row-id]')?.focus();
+  };
+
+  const onClick = (event: MouseEvent) => {
+    if (swiped.current) return;
+    // A tap on an open row closes it instead of opening the session.
+    if (swipeOpen) {
+      onSwipeChange(false);
+      return;
+    }
+    onOpen(event);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (bulk) return;
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      event.preventDefault();
+      openMenu();
+    }
+  };
 
   return (
-    <li className={`group relative flex min-w-0 items-center rounded-md ${rowClass}`}>
-      <button
-        type="button"
-        data-row-id={item.id}
-        onClick={onOpen}
-        aria-pressed={bulk ? checked : undefined}
-        aria-current={!bulk && selected ? 'true' : undefined}
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-left"
+    <>
+      <li
+        ref={setRow}
+        data-swipe-row={item.id}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onContextMenu={(event) => {
+          if (bulk) return;
+          event.preventDefault();
+          openMenu();
+        }}
+        className={`relative flex min-w-0 rounded-md ${bulk ? '' : 'touch-pan-y'}`}
       >
-        <span className="mt-0.5 flex shrink-0 items-center">
-          {bulk ? (
-            <span
-              className={`flex size-4 items-center justify-center rounded-xs border ${checked ? 'border-accent bg-accent text-canvas' : 'border-strong'}`}
-            >
-              {checked && <CheckGlyph />}
-            </span>
-          ) : (
-            <AgentIcon tool={item.tool} size={14} />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <span className="block min-w-0 flex-1 truncate text-13 text-primary">{item.title || 'Untitled session'}</span>
-            {age && <span className="shrink-0 text-11 tabular-nums text-tertiary">{age}</span>}
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-12 text-tertiary">
-            <span className="shrink-0">{item.toolName || item.tool}</span>
-            {folder && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="min-w-0 truncate" title={item.cwdShort}>
-                  {folder}
-                </span>
-              </>
-            )}
-            {item.messageCount > 0 && <span className="ml-auto shrink-0 tabular-nums">{item.messageCount}</span>}
-          </span>
-          {item.snippet && <span className="mt-1 line-clamp-2 text-12 text-secondary">{highlight(item.snippet, item.query)}</span>}
-        </span>
-      </button>
-      {!bulk && (
+        {!bulk && (
+          <div inert={!swipeOpen} className="absolute inset-y-0 right-0 flex overflow-hidden rounded-md">
+            {actions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                aria-label={`${action.label}: ${title}`}
+                onClick={() => {
+                  onSwipeChange(false);
+                  action.run();
+                }}
+                className={`flex w-18 cursor-pointer flex-col items-center justify-center gap-1 text-11 font-medium ${action.tone}`}
+              >
+                {action.icon}
+                {action.short}
+              </button>
+            ))}
+          </div>
+        )}
         <div
-          // Overlaid on the row's right edge, so hidden actions take no width from the title and meta (the Pinned group already shows pinning).
-          className={`pointer-events-none absolute top-1 right-1 flex items-center gap-0.5 rounded-md opacity-0 transition-opacity duration-fast group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 ${selected || checked ? 'bg-active' : 'bg-subtle'}`}
+          ref={setContent}
+          style={{ transform: `translate3d(${x}px, 0, 0)` }}
+          className={`group relative flex min-w-0 flex-1 bg-surface ${dragX === null ? 'transition-transform duration-base ease-openbot motion-reduce:transition-none' : ''}`}
         >
-          <IconButton
-            size="sm"
-            label={item.isPinned ? 'Unpin' : 'Pin'}
-            aria-pressed={item.isPinned}
-            onClick={onPin}
-            className={item.isPinned ? 'text-accent' : undefined}
+          <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-md ${rowClass}`} />
+          <button
+            type="button"
+            data-row-id={item.id}
+            onClick={onClick}
+            onKeyDown={onKeyDown}
+            aria-haspopup={bulk ? undefined : 'menu'}
+            aria-pressed={bulk ? checked : undefined}
+            aria-current={!bulk && selected ? 'true' : undefined}
+            className="relative flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-left"
           >
-            <PinGlyph />
-          </IconButton>
-          <Menu
-            label={`More actions for ${item.title || 'session'}`}
-            items={[
-              { id: 'hide', label: 'Hide', onSelect: onHide },
-              ...(item.canDelete
-                ? [
-                    {
-                      id: 'delete',
-                      label: 'Move to Trash',
-                      onSelect: onDelete,
-                      danger: true,
-                    },
-                  ]
-                : []),
-            ]}
-          >
-            <MoreGlyph />
-          </Menu>
+            <span className="mt-0.5 flex shrink-0 items-center">
+              {bulk ? (
+                <span
+                  className={`flex size-4 items-center justify-center rounded-xs border ${checked ? 'border-accent bg-accent text-canvas' : 'border-strong'}`}
+                >
+                  {checked && <CheckGlyph />}
+                </span>
+              ) : (
+                <AgentIcon tool={item.tool} size={14} />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline gap-2">
+                <span className="block min-w-0 flex-1 truncate text-13 text-primary">{title}</span>
+                {age && <span className="shrink-0 text-11 tabular-nums text-tertiary">{age}</span>}
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 text-12 text-tertiary">
+                <span className="shrink-0">{item.toolName || item.tool}</span>
+                {folder && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="min-w-0 truncate" title={item.cwdShort}>
+                      {folder}
+                    </span>
+                  </>
+                )}
+                {item.messageCount > 0 && <span className="ml-auto shrink-0 tabular-nums">{item.messageCount}</span>}
+              </span>
+              {item.snippet && <span className="mt-1 line-clamp-2 text-12 text-secondary">{highlight(item.snippet, item.query)}</span>}
+            </span>
+          </button>
         </div>
+      </li>
+      {!bulk && (
+        <RowMenu
+          open={menuOpen}
+          anchor={menuOpen ? content : null}
+          label={`Actions for ${title}`}
+          onClose={closeMenu}
+          items={actions.map((a) => ({ id: a.id, label: a.label, onSelect: a.run, danger: a.id === 'delete' }))}
+        />
       )}
-    </li>
+    </>
   );
 }

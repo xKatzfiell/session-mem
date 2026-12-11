@@ -81,3 +81,11 @@ export const SelectGlyph = () => (
     <path d="M5.2 8.2l1.9 1.9 3.8-4" />
   </Glyph>
 );
+
+export const TrashGlyph = () => (
+  <Glyph>
+    <path d="M2.8 4.2h10.4" />
+    <path d="M6.2 4.2V2.8h3.6v1.4" />
+    <path d="M4.2 4.2l.6 9h6.4l.6-9" />
+  </Glyph>
+);

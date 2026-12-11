@@ -50,8 +50,13 @@ function openbotDB(ctx: PlatformContext, schema: string): void {
   db.close();
 }
 
-function mcpServer(ctx: PlatformContext, hideOpenBotDuplicates = true): McpServer {
-  return new McpServer(mcpDepsFor(ctx, { hideOpenBotDuplicates }));
+/** MCP over the real settings.json in the temp support dir; `hideOpenBotDuplicates` is written when given. */
+function mcpServer(ctx: PlatformContext, hideOpenBotDuplicates?: boolean): McpServer {
+  if (hideOpenBotDuplicates !== undefined) {
+    mkdirSync(paths(ctx).supportDir, { recursive: true });
+    writeFileSync(paths(ctx).settingsPath, JSON.stringify({ hideOpenBotDuplicates }));
+  }
+  return new McpServer(mcpDepsFor(ctx));
 }
 
 /** Sends one JSON-RPC request, returns the parsed response (null for notifications). */

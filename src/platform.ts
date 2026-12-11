@@ -57,7 +57,7 @@ export function localDataRoot(ctx: PlatformContext): string {
   }
 }
 
-/** `SessionMemPaths.supportDir`: titles.json, worker.json, handoffs/ live here. */
+/** `SessionMemPaths.supportDir`: titles.json, settings.json, worker.json, handoffs/ live here. */
 export function supportDir(ctx: PlatformContext): string {
   const { platform, homeDir, env } = ctx;
   switch (platform) {
@@ -82,6 +82,7 @@ export interface SessionMemPaths {
   dataDir: string;
   handoffsDir: string;
   titlesPath: string;
+  settingsPath: string;
   workerStatePath: string;
   claudeQuotaPath: string;
 }
@@ -93,6 +94,7 @@ export function paths(ctx: PlatformContext = currentContext()): SessionMemPaths 
     dataDir: dataDir(ctx),
     handoffsDir: pjoin(ctx, support, 'handoffs'),
     titlesPath: pjoin(ctx, support, 'titles.json'),
+    settingsPath: pjoin(ctx, support, 'settings.json'),
     workerStatePath: pjoin(ctx, support, 'worker.json'),
     claudeQuotaPath: pjoin(ctx, dataDir(ctx), 'claude-quota.json'),
   };

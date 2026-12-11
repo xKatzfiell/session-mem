@@ -29,6 +29,7 @@ import { extractTelemetry, setTelemetryDiskIndex, telemetryDTO } from './telemet
 import { TelemetryIndex, telemetryIndexPath } from './telemetry-index.ts';
 import { SearchIndex, searchIndexPath } from './search-index.ts';
 import { extractToolActivity, formatToolActivityLine } from './activity.ts';
+import { readSettings, updateSettings } from './settings.ts';
 
 // MARK: - Wiring
 
@@ -106,8 +107,8 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
       // The index takes the unfiltered list, the same rows the MCP process writes; it is synced only on reload.
       const titles = workerTitles(p.titlesPath);
       search.sync(all, (s) => titles.displayTitle(s));
-      // The shared session cache drops OpenBot-run Claude/Codex sessions (shown via the OpenBot row) for the worker too.
-      cached = { sessions: all.filter((s) => !s.isOpenBotManaged), at: Date.now() };
+      // Unfiltered: the worker and MCP apply the Settings (disabled agents, OpenBot duplicates) per read.
+      cached = { sessions: all, at: Date.now() };
     }
     return cached.sessions;
   };
@@ -189,26 +190,31 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
     },
     transferTargets,
     search,
+    settings: {
+      read: () => readSettings(p.settingsPath),
+      update: (patch) => updateSettings(p.settingsPath, patch),
+    },
+    installedTools,
   };
 }
 
-/** Real MCP dependencies for `ctx`. Preferences use the defaults: the CLI has no preferences store yet. */
-export function mcpDepsFor(
-  ctx: PlatformContext,
-  options: { startWorker?: () => void; hideOpenBotDuplicates?: boolean } = {},
-): McpDeps {
+/** Real MCP dependencies for `ctx`. Preferences are read from settings.json on every call. */
+export function mcpDepsFor(ctx: PlatformContext, options: { startWorker?: () => void } = {}): McpDeps {
   const p = paths(ctx);
   return {
     homeDir: ctx.homeDir,
     loadSessions: async () => loadAll(sessionLocations(ctx)),
     loadTitles: async () => mcpTitles(p.titlesPath),
     search: new SearchIndex(searchIndexPath(ctx)),
-    preferences: async () => ({
-      disabledTools: new Set<AITool>(),
-      hideOpenBotDuplicates: options.hideOpenBotDuplicates ?? true,
-      mcpPerMessageMaxChars: DEFAULT_MCP_PER_MESSAGE_MAX_CHARS,
-      mcpMaxChars: DEFAULT_MCP_MAX_CHARS,
-    }),
+    preferences: async () => {
+      const settings = readSettings(p.settingsPath);
+      return {
+        disabledTools: new Set(settings.disabledTools),
+        hideOpenBotDuplicates: settings.hideOpenBotDuplicates,
+        mcpPerMessageMaxChars: DEFAULT_MCP_PER_MESSAGE_MAX_CHARS,
+        mcpMaxChars: DEFAULT_MCP_MAX_CHARS,
+      };
+    },
     toolActivity: (session) => extractToolActivity(session).map((ev) => ({
       anchorMessageIndex: ev.anchorMessageIndex,
       isError: ev.isError,

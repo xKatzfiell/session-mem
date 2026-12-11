@@ -177,6 +177,14 @@ test('sessions_list hides disabled agents and OpenBot duplicates', async () => {
   assert.ok(!text.includes('ob-dup'));
 });
 
+test('a preference change applies to the next call without waiting for the session cache to expire', async () => {
+  const codex = sess('cx-2', [msg(0, 'user', 'hello')], { tool: 'codex', cwd: '' });
+  const { call, prefs } = makeServer({ sessions: [claudeSession, codex], ttlMs: 60_000 });
+  assert.ok((await call('sessions_list', {})).includes('cx-2'));
+  (prefs.disabledTools as Set<AITool>).add('codex');
+  assert.ok(!(await call('sessions_list', {})).includes('cx-2'));
+});
+
 test('sessions_search: multi-word AND match, #N snippet index, char count', async () => {
   const { call } = makeServer({ sessions: [claudeSession] });
   const text = await call('sessions_search', { query: 'immutable fallback' });

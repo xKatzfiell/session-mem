@@ -8,36 +8,38 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D0D0D'/%3E%3Cg transform='translate(2 2)' fill='none' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5L9 14L3.5 19.5' stroke='%23D6ADF2'/%3E%3Cline x1='9.2' y1='19.5' x2='14' y2='19.5' stroke='%238E8E93'/%3E%3Cpath d='M17.4 19.5V8.5L21 14.2L24.6 8.5V19.5' stroke='%23FFFFFF'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root {
-  --bg-frame: #0D0D0D;
-  --bg-canvas: #1A1A1A;
-  --bg-elevated: #212121;
-  --bg-raised: #242424;
-  --bg-active: #2A2A2A;
-  --bg-subtle: #141414;
-  --border-hairline: rgba(255, 255, 255, 0.075);
-  --border-strong: #333335;
-  --text-primary: #F2F2F3;
-  --text-secondary: #9A9AA0;
-  --text-tertiary: #909096;
-  --primary-fill: #F0F0F0;
-  --primary-ink: #141414;
-  --primary-hover: #FFFFFF;
-  --accent-lilac: #D6ADF2;
-  --accent-blue: #42A0FF;
-  --danger: #FD2F3B;
-  --live-green: #4ADE80;
-  --live-amber: #FBBF24;
-  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);
-  --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --code-bg: #141414;
-  --code-header: #1C1C1E;
-  --highlight-bg: rgba(214, 173, 242, 0.22);
-  --highlight-ink: #F4E8FD;
-  --logo-m: #FFFFFF;
-  --logo-bar: #8E8E93;
-  --logo-badge-bg: #171719;
-  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+  /* Follows the OS, or the Settings choice via data-theme (see below). light-dark() picks the set. */
+  color-scheme: light dark;
+  --bg-frame: light-dark(#E8E8EB, #0D0D0D);
+  --bg-canvas: light-dark(#FFFFFF, #1A1A1A);
+  --bg-elevated: light-dark(#F5F5F6, #212121);
+  --bg-raised: light-dark(#F0F0F2, #242424);
+  --bg-active: light-dark(#E4E4E8, #2A2A2A);
+  --bg-subtle: light-dark(#F0F0F2, #141414);
+  --border-hairline: light-dark(rgba(20, 20, 20, 0.08), rgba(255, 255, 255, 0.075));
+  --border-strong: light-dark(#DCDCE0, #333335);
+  --text-primary: light-dark(#141416, #F2F2F3);
+  --text-secondary: light-dark(#5E5E64, #9A9AA0);
+  --text-tertiary: light-dark(#64646A, #909096);
+  --primary-fill: light-dark(#141414, #F0F0F0);
+  --primary-ink: light-dark(#FFFFFF, #141414);
+  --primary-hover: light-dark(#262629, #FFFFFF);
+  --accent-lilac: light-dark(#8E4FC0, #D6ADF2);
+  --accent-blue: light-dark(#0064C8, #42A0FF);
+  --danger: light-dark(#E8222D, #FD2F3B);
+  --live-green: light-dark(#16A34A, #4ADE80);
+  --live-amber: light-dark(#D97706, #FBBF24);
+  --shadow-popover: light-dark(0 10px 28px rgba(0, 0, 0, 0.14), 0 12px 32px rgba(0, 0, 0, 0.55));
+  --shadow-toast: light-dark(0 8px 20px rgba(0, 0, 0, 0.14), 0 8px 24px rgba(0, 0, 0, 0.5));
+  --code-bg: light-dark(#F5F5F7, #141414);
+  --code-header: light-dark(#ECECEF, #1C1C1E);
+  --highlight-bg: light-dark(rgba(142, 79, 192, 0.16), rgba(214, 173, 242, 0.22));
+  --highlight-ink: light-dark(#4A1D75, #F4E8FD);
+  --logo-m: light-dark(#141416, #FFFFFF);
+  --logo-bar: light-dark(#7A7A82, #8E8E93);
+  --logo-badge-bg: light-dark(#FFFFFF, #171719);
+  --scrollbar-thumb: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.14));
+  --scrollbar-thumb-hover: light-dark(rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.24));
 
   /* Island telemetry bar (always matte obsidian) */
   --island-bg: #0B0B0D;
@@ -48,73 +50,27 @@
   --island-emerald: #5CE082;
   --island-cost: #F5C45C;
 
-  /* Tool accents (dark) */
-  --tool-claude: #F29E66;
-  --tool-codex: #4FD699;
-  --tool-gemini: #99ABFF;
-  --tool-openbot: #61BFFF;
-  --tool-copilot: #D18AFF;
-  --tool-opencode: #3DDBDB;
-  --tool-qwen: #8F8AFF;
-  --tool-ollama: #B8D1F5;
-  --tool-cursor: #6BD6F5;
-  --tool-pi: #FAC752;
-  --tool-hermes: #FA7AAD;
-  --tool-goose: #7AE080;
+  /* Tool accents (light and dark) */
+  --tool-claude: light-dark(#C75917, #F29E66);
+  --tool-codex: light-dark(#128052, #4FD699);
+  --tool-gemini: light-dark(#4D54C7, #99ABFF);
+  --tool-openbot: light-dark(#0F70B8, #61BFFF);
+  --tool-copilot: light-dark(#9438C2, #D18AFF);
+  --tool-opencode: light-dark(#0A858F, #3DDBDB);
+  --tool-qwen: light-dark(#473DD1, #8F8AFF);
+  --tool-ollama: light-dark(#42618A, #B8D1F5);
+  --tool-cursor: light-dark(#1A7AA3, #6BD6F5);
+  --tool-pi: light-dark(#BD7A0F, #FAC752);
+  --tool-hermes: light-dark(#BD2E6B, #FA7AAD);
+  --tool-goose: light-dark(#2E8A3D, #7AE080);
 
   --ease-openbot: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg-frame: #E8E8EB;
-    --bg-canvas: #FFFFFF;
-    --bg-elevated: #F5F5F6;
-    --bg-raised: #F0F0F2;
-    --bg-active: #E4E4E8;
-    --bg-subtle: #F0F0F2;
-    --border-hairline: rgba(20, 20, 20, 0.08);
-    --border-strong: #DCDCE0;
-    --text-primary: #141416;
-    --text-secondary: #5E5E64;
-    --text-tertiary: #64646A;
-    --primary-fill: #141414;
-    --primary-ink: #FFFFFF;
-    --primary-hover: #262629;
-    --accent-lilac: #8E4FC0;
-    --accent-blue: #0064C8;
-    --danger: #E8222D;
-    --live-green: #16A34A;
-    --live-amber: #D97706;
-    --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.14);
-    --shadow-toast: 0 8px 20px rgba(0, 0, 0, 0.14);
-    --code-bg: #F5F5F7;
-    --code-header: #ECECEF;
-    --highlight-bg: rgba(142, 79, 192, 0.16);
-    --highlight-ink: #4A1D75;
-    --logo-m: #141416;
-    --logo-bar: #7A7A82;
-    --logo-badge-bg: #FFFFFF;
-    --scrollbar-thumb: rgba(0, 0, 0, 0.16);
-    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.28);
-
-    /* Tool accents (light) */
-    --tool-claude: #C75917;
-    --tool-codex: #128052;
-    --tool-gemini: #4D54C7;
-    --tool-openbot: #0F70B8;
-    --tool-copilot: #9438C2;
-    --tool-opencode: #0A858F;
-    --tool-qwen: #473DD1;
-    --tool-ollama: #42618A;
-    --tool-cursor: #1A7AA3;
-    --tool-pi: #BD7A0F;
-    --tool-hermes: #BD2E6B;
-    --tool-goose: #2E8A3D;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -498,6 +454,15 @@ button:disabled {
   flex-shrink: 0;
 }
 
+/* Two-variant agent icons: the theme picks one (data-theme wins over the OS setting). */
+.tool-png-light { display: none; }
+:root[data-theme="light"] .tool-png-dark { display: none; }
+:root[data-theme="light"] .tool-png-light { display: block; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .tool-png-dark { display: none; }
+  :root:not([data-theme="dark"]) .tool-png-light { display: block; }
+}
+
 /* Concentric Dual-Ring Quota Strip (all installed agents) */
 .quota-strip {
   display: flex;
@@ -615,13 +580,7 @@ button:disabled {
 
 .quota-ring-track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.11);
-}
-
-@media (prefers-color-scheme: light) {
-  .quota-ring-track {
-    stroke: rgba(20, 20, 24, 0.11);
-  }
+  stroke: light-dark(rgba(20, 20, 24, 0.11), rgba(255, 255, 255, 0.11));
 }
 
 .quota-ring-arc {
@@ -671,14 +630,9 @@ button:disabled {
   color: var(--text-secondary);
 }
 
-.quota-val.ok { color: #2BD96B; }
-.quota-val.warn { color: #F5A623; }
+.quota-val.ok { color: light-dark(#16A34A, #2BD96B); }
+.quota-val.warn { color: light-dark(#D97706, #F5A623); }
 .quota-val.low { color: var(--danger); }
-
-@media (prefers-color-scheme: light) {
-  .quota-val.ok { color: #16A34A; }
-  .quota-val.warn { color: #D97706; }
-}
 
 /* Session List */
 .session-list-scroll {
@@ -1738,6 +1692,213 @@ button.group-header:hover {
   }
 }
 
+/* Settings view (main area; opened from the gear at the foot of the icon rail) */
+.settings-inner {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.settings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.settings-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.settings-status.saved { color: var(--live-green); }
+.settings-status.error { color: var(--danger); }
+
+.settings-section {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 2px 0 4px;
+}
+
+.settings-section h2 {
+  margin: 0;
+  padding: 12px 18px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.settings-help {
+  margin: 0;
+  padding: 2px 18px 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px 18px;
+}
+
+.settings-row + .settings-row { border-top: 1px solid var(--border-hairline); }
+
+.settings-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-row-title {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.settings-row-sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.settings-agent-icon {
+  display: inline-flex;
+  width: 20px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-active);
+  cursor: pointer;
+  transition: background 160ms var(--ease-openbot), border-color 160ms var(--ease-openbot);
+}
+
+.settings-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+  transition: transform 160ms var(--ease-openbot), background 160ms var(--ease-openbot);
+}
+
+.settings-switch[aria-checked="true"] {
+  background: var(--primary-fill);
+  border-color: var(--primary-fill);
+}
+
+.settings-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+  background: var(--primary-ink);
+}
+
+.settings-segmented {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  background: var(--bg-raised);
+}
+
+.settings-seg-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 5px 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-seg-btn:hover { color: var(--text-primary); }
+
+.settings-seg-btn[aria-checked="true"] {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.settings-switch:focus-visible,
+.settings-seg-btn:focus-visible,
+.settings-retry:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+.settings-about {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 18px;
+  margin: 0;
+  padding: 6px 18px 12px;
+  font-size: 12.5px;
+}
+
+.settings-about dt { color: var(--text-tertiary); }
+
+.settings-about dd {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.settings-about code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--code-bg);
+  white-space: nowrap;
+}
+
+.settings-retry {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 680px) {
+  .settings-about { grid-template-columns: 1fr; gap: 2px; }
+  .settings-about dd { margin-bottom: 10px; }
+  .settings-row { flex-wrap: wrap; }
+  .settings-segmented { width: 100%; }
+  .settings-segmented .settings-seg-btn { flex: 1 1 0; }
+}
+
 /* Transfer Dropdown */
 .dropdown {
   position: relative;
@@ -2602,6 +2763,12 @@ button.group-header:hover {
             </button>
             <span id="hiddenCountBadge" class="icon-badge" hidden>0</span>
           </span>
+    <button id="railSettingsBtn" class="rail-btn" type="button" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+        <circle cx="8" cy="8" r="2.2"/>
+        <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M3.3 12.7l1.3-1.3M11.4 4.6l1.3-1.3"/>
+      </svg>
+    </button>
   </nav>
 
   <aside id="sidebar" class="sidebar" aria-label="Sessions sidebar">
@@ -2700,6 +2867,16 @@ button.group-header:hover {
 
     <div id="usageView" class="usage-stage" style="display:none;" aria-label="Usage and cost analytics">
       <div id="usageInner" class="usage-inner"></div>
+    </div>
+
+    <div id="settingsView" class="usage-stage" style="display:none;" aria-label="Settings">
+      <div class="settings-inner">
+        <header class="settings-head">
+          <h1 class="settings-title">Settings</h1>
+          <span id="settingsStatus" class="settings-status" role="status" aria-live="polite"></span>
+        </header>
+        <div id="settingsBody"></div>
+      </div>
     </div>
 
     <div id="transcriptView" style="display:none;flex-direction:column;height:100%;min-height:0;">
@@ -2951,6 +3128,7 @@ button.group-header:hover {
     quotas: [],
     quotasAt: 0,
     usageOpen: false,
+    settingsOpen: false,
     usageDays: 30,
     usageShowDailyTable: false,
     usageData: null,
@@ -2967,6 +3145,10 @@ button.group-header:hover {
     hiddenBtn: document.getElementById('hiddenBtn'),
     railSessionsBtn: document.getElementById('railSessionsBtn'),
     railUsageBtn: document.getElementById('railUsageBtn'),
+    railSettingsBtn: document.getElementById('railSettingsBtn'),
+    settingsView: document.getElementById('settingsView'),
+    settingsBody: document.getElementById('settingsBody'),
+    settingsStatus: document.getElementById('settingsStatus'),
     hiddenCountBadge: document.getElementById('hiddenCountBadge'),
     refreshBtn: document.getElementById('refreshBtn'),
     searchInput: document.getElementById('searchInput'),
@@ -3108,10 +3290,10 @@ button.group-header:hover {
           '<img class="tool-png" src="/icons/' + cfg.single + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
         '</span>';
       }
-      return '<picture class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
-        '<source srcset="/icons/' + cfg.light + '.png" media="(prefers-color-scheme: light)">' +
-        '<img class="tool-png" src="/icons/' + cfg.dark + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
-      '</picture>';
+      return '<span class="tool-png-wrap" style="width:' + s + 'px;height:' + s + 'px;" aria-hidden="true">' +
+        '<img class="tool-png tool-png-light" src="/icons/' + cfg.light + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+        '<img class="tool-png tool-png-dark" src="/icons/' + cfg.dark + '.png" width="' + s + '" height="' + s + '" alt="" decoding="async">' +
+      '</span>';
     }
     const c = toolColor(toolId);
     const inner = toolId === 'goose'
@@ -3674,6 +3856,7 @@ button.group-header:hover {
     if (!silent) {
       state.usageOpen = false;
       el.usageView.style.display = 'none';
+      hideSettingsView();
       renderQuotaStrip();
     }
     if (!isSameSession) {
@@ -3748,7 +3931,7 @@ button.group-header:hover {
         state.activeSession = null;
         state.selectedId = null;
         el.transcriptView.style.display = 'none';
-        el.emptyStage.style.display = 'flex';
+        if (!mainViewOpen()) el.emptyStage.style.display = 'flex';
         if (!silent) showToast('Session no longer available', true);
       } else if (err.message !== 'Unauthorized' && err.message !== 'Missing auth token' && !silent) {
         if (isSameSession && state.activeSession) {
@@ -3808,12 +3991,15 @@ button.group-header:hover {
   }
 
   function syncRailActive() {
-    const sessionsActive = !state.usageOpen;
     const usageActive = !!state.usageOpen;
+    const settingsActive = !!state.settingsOpen;
+    const sessionsActive = !usageActive && !settingsActive;
     el.railSessionsBtn.classList.toggle('active', sessionsActive);
     el.railSessionsBtn.setAttribute('aria-current', sessionsActive ? 'page' : 'false');
     el.railUsageBtn.classList.toggle('active', usageActive);
     el.railUsageBtn.setAttribute('aria-current', usageActive ? 'page' : 'false');
+    el.railSettingsBtn.classList.toggle('active', settingsActive);
+    el.railSettingsBtn.setAttribute('aria-current', settingsActive ? 'page' : 'false');
   }
 
   // One agent filter shared by the Sessions list, tool chips, rail rings and Usage view
@@ -4236,8 +4422,8 @@ button.group-header:hover {
     const s = state.activeSession;
     if (!s) return;
 
-    // A silent SSE refresh must not pull the transcript header over the open Usage page
-    if (!state.usageOpen) {
+    // A silent SSE refresh must not pull the transcript header over the open Usage or Settings page
+    if (!mainViewOpen()) {
       el.emptyStage.style.display = 'none';
       el.transcriptView.style.display = 'flex';
     }
@@ -4584,6 +4770,7 @@ button.group-header:hover {
 
   async function openUsageView() {
     state.usageOpen = true;
+    hideSettingsView();
     closeMobileSidebar();
     closeTransferMenu();
     el.emptyStage.style.display = 'none';
@@ -4603,6 +4790,226 @@ button.group-header:hover {
       el.emptyStage.style.display = 'flex';
     }
   }
+
+  // --- Settings view (settings.json through /api/settings) ---
+  const SETTINGS_THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+  let settingsData = null;
+  let settingsSaveSeq = 0;
+  let settingsSavedTimer = null;
+
+  /** Sets data-theme; without a forced theme the OS setting (prefers-color-scheme) applies. */
+  function applyTheme(theme) {
+    if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+    else document.documentElement.removeAttribute('data-theme');
+  }
+
+  async function loadSavedTheme() {
+    try {
+      const data = await apiFetch('/api/settings');
+      applyTheme(data.settings.theme);
+    } catch (_) {
+      // Keep the system theme; the Settings view reports the failure when it opens.
+    }
+  }
+
+  /** Usage and Settings take the whole main area: background refreshes must not show the transcript or empty state. */
+  function mainViewOpen() {
+    return !!(state.usageOpen || state.settingsOpen);
+  }
+
+  function hideSettingsView() {
+    state.settingsOpen = false;
+    el.settingsView.style.display = 'none';
+  }
+
+  async function openSettingsView() {
+    state.settingsOpen = true;
+    state.usageOpen = false;
+    el.usageView.style.display = 'none';
+    closeMobileSidebar();
+    closeTransferMenu();
+    el.emptyStage.style.display = 'none';
+    el.transcriptView.style.display = 'none';
+    el.settingsView.style.display = 'flex';
+    renderQuotaStrip();
+    await loadSettingsView();
+  }
+
+  function closeSettingsView() {
+    hideSettingsView();
+    renderQuotaStrip();
+    if (state.activeSession) {
+      el.transcriptView.style.display = 'flex';
+    } else {
+      el.emptyStage.style.display = 'flex';
+    }
+  }
+
+  async function loadSettingsView() {
+    el.settingsBody.textContent = '';
+    setSettingsStatus('', '');
+    try {
+      settingsData = await apiFetch('/api/settings');
+    } catch (_) {
+      showErrorCard(el.settingsBody, "Couldn't load settings", 'SessionMem could not read its settings. Check that sessionmem serve is still running.', () => loadSettingsView());
+      return;
+    }
+    applyTheme(settingsData.settings.theme);
+    renderSettingsView();
+    loadAboutVersion();
+  }
+
+  function settingsSwitch(setting, on, labelledBy) {
+    return '<button type="button" class="settings-switch" role="switch" aria-checked="' + (on ? 'true' : 'false') + '"' +
+      ' data-setting="' + escapeHtml(setting) + '" aria-labelledby="' + labelledBy + '"></button>';
+  }
+
+  function renderSettingsView() {
+    const s = settingsData.settings;
+    const off = new Set(s.disabledTools);
+    const agents = settingsData.agents.map((a) => {
+      const titleId = 'settingsAgent-' + a.id;
+      const noun = a.count === 1 ? ' session' : ' sessions';
+      return '<div class="settings-row">' +
+        '<span class="settings-agent-icon" style="color:' + toolColor(a.id) + ';" aria-hidden="true">' + toolIconSvg(a.id, 16) + '</span>' +
+        '<span class="settings-row-main">' +
+          '<span id="' + titleId + '" class="settings-row-title">' + escapeHtml(a.name) + '</span>' +
+          '<span class="settings-row-sub">' + a.count + noun + '</span>' +
+        '</span>' +
+        settingsSwitch('agent:' + a.id, !off.has(a.id), titleId) +
+      '</div>';
+    }).join('');
+    const themeButtons = SETTINGS_THEMES.map(([value, label]) => {
+      const on = s.theme === value;
+      return '<button type="button" class="settings-seg-btn" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-theme-choice="' + value + '">' + label + '</button>';
+    }).join('');
+
+    el.settingsBody.innerHTML =
+      '<section class="settings-section" aria-labelledby="settingsAgentsHead">' +
+        '<h2 id="settingsAgentsHead">Agents</h2>' +
+        '<p class="settings-help">A switched-off agent is hidden from the session list, quota rings, search and MCP results. Its files are not touched.</p>' +
+        (agents || '<div class="settings-row"><span class="settings-row-sub">No agents found on this machine yet.</span></div>') +
+      '</section>' +
+      '<section class="settings-section" aria-labelledby="settingsDupHead">' +
+        '<h2 id="settingsDupHead">Duplicates</h2>' +
+        '<div class="settings-row">' +
+          '<span class="settings-row-main">' +
+            '<span id="settingsDupTitle" class="settings-row-title">Hide OpenBot duplicates</span>' +
+            '<span class="settings-row-sub">Claude and Codex sessions that OpenBot ran are listed once, under OpenBot.</span>' +
+          '</span>' +
+          settingsSwitch('hideOpenBotDuplicates', s.hideOpenBotDuplicates, 'settingsDupTitle') +
+        '</div>' +
+      '</section>' +
+      '<section class="settings-section" aria-labelledby="settingsAppearanceHead">' +
+        '<h2 id="settingsAppearanceHead">Appearance</h2>' +
+        '<div class="settings-row">' +
+          '<span class="settings-row-main">' +
+            '<span id="settingsThemeTitle" class="settings-row-title">Theme</span>' +
+            '<span class="settings-row-sub">System follows the operating system.</span>' +
+          '</span>' +
+          '<div class="settings-segmented" role="radiogroup" aria-labelledby="settingsThemeTitle">' + themeButtons + '</div>' +
+        '</div>' +
+      '</section>' +
+      '<section class="settings-section" aria-labelledby="settingsAboutHead">' +
+        '<h2 id="settingsAboutHead">About</h2>' +
+        '<dl class="settings-about">' +
+          '<dt>Version</dt><dd id="settingsVersion">…</dd>' +
+          '<dt>Server</dt><dd><code>' + escapeHtml(location.origin) + '</code></dd>' +
+          '<dt>Context hook</dt><dd>Opt-in. Run <code>sessionmem install --context-hook</code> to add recent sessions from the current folder when Claude Code starts.</dd>' +
+        '</dl>' +
+      '</section>';
+  }
+
+  async function loadAboutVersion() {
+    try {
+      const health = await apiFetch('/api/health');
+      const target = document.getElementById('settingsVersion');
+      if (target) target.textContent = health.version || '?';
+    } catch (_) {
+      const target = document.getElementById('settingsVersion');
+      if (target) target.textContent = 'unknown';
+    }
+  }
+
+  /** Status line: '' (hidden), 'saving', 'saved' (fades after 2.5 s) or 'error' with an optional Retry. */
+  function setSettingsStatus(kind, text, onRetry) {
+    clearTimeout(settingsSavedTimer);
+    el.settingsStatus.className = 'settings-status' + (kind ? ' ' + kind : '');
+    el.settingsStatus.textContent = text;
+    if (kind === 'saved') {
+      settingsSavedTimer = setTimeout(() => setSettingsStatus('', ''), 2500);
+    }
+    if (onRetry) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn settings-retry';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', onRetry);
+      el.settingsStatus.appendChild(document.createTextNode(' '));
+      el.settingsStatus.appendChild(retry);
+    }
+  }
+
+  async function saveSettings(patch) {
+    const seq = ++settingsSaveSeq;
+    setSettingsStatus('saving', 'Saving…');
+    try {
+      const data = await apiFetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (seq !== settingsSaveSeq) return;
+      settingsData.settings = data.settings;
+      setSettingsStatus('saved', 'Saved');
+    } catch (_) {
+      if (seq !== settingsSaveSeq) return;
+      setSettingsStatus('error', "Couldn't save. Check that sessionmem serve is running.", () => saveSettings(patch));
+    }
+  }
+
+  el.settingsBody.addEventListener('click', (e) => {
+    const sw = e.target.closest('[role="switch"]');
+    if (sw) {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      const setting = sw.getAttribute('data-setting') || '';
+      let patch;
+      if (setting === 'hideOpenBotDuplicates') {
+        patch = { hideOpenBotDuplicates: on };
+      } else {
+        const id = setting.slice('agent:'.length);
+        const disabled = new Set(settingsData.settings.disabledTools);
+        if (on) disabled.delete(id); else disabled.add(id);
+        patch = { disabledTools: [...disabled] };
+      }
+      settingsData.settings = Object.assign({}, settingsData.settings, patch);
+      saveSettings(patch);
+      return;
+    }
+    const choice = e.target.closest('[data-theme-choice]');
+    if (choice) selectTheme(choice.getAttribute('data-theme-choice'), choice);
+  });
+
+  function selectTheme(theme, button) {
+    el.settingsBody.querySelectorAll('[data-theme-choice]').forEach((b) => {
+      b.setAttribute('aria-checked', b === button ? 'true' : 'false');
+    });
+    applyTheme(theme);
+    settingsData.settings = Object.assign({}, settingsData.settings, { theme });
+    saveSettings({ theme });
+  }
+
+  // Arrow keys move through the theme radio group, as a radio group should.
+  el.settingsBody.addEventListener('keydown', (e) => {
+    const current = e.target.closest && e.target.closest('[data-theme-choice]');
+    if (!current || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    const buttons = [...el.settingsBody.querySelectorAll('[data-theme-choice]')];
+    const next = buttons[(buttons.indexOf(current) + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+    e.preventDefault();
+    next.focus();
+    selectTheme(next.getAttribute('data-theme-choice'), next);
+  });
 
   let usageRequestSeq = 0;
   async function loadUsageAnalytics(opts) {
@@ -5022,7 +5429,7 @@ button.group-header:hover {
         state.selectedId = null;
         state.activeSession = null;
         el.transcriptView.style.display = 'none';
-        el.emptyStage.style.display = 'flex';
+        if (!mainViewOpen()) el.emptyStage.style.display = 'flex';
       }
       for (const id of deletedSet) state.bulkSelected.delete(id);
       if (state.bulkMode && state.bulkSelected.size === 0) setBulkMode(false);
@@ -5051,7 +5458,7 @@ button.group-header:hover {
         state.selectedId = null;
         state.activeSession = null;
         el.transcriptView.style.display = 'none';
-        el.emptyStage.style.display = 'flex';
+        if (!mainViewOpen()) el.emptyStage.style.display = 'flex';
       }
       for (const id of hiddenSet) state.bulkSelected.delete(id);
       if (state.bulkMode && state.bulkSelected.size === 0) setBulkMode(false);
@@ -5265,9 +5672,11 @@ button.group-header:hover {
 
   el.railSessionsBtn.addEventListener('click', () => {
     if (state.usageOpen) closeUsageView();
+    if (state.settingsOpen) closeSettingsView();
     if (window.matchMedia('(max-width: 860px)').matches) openMobileSidebar();
   });
   el.railUsageBtn.addEventListener('click', () => openUsageView());
+  el.railSettingsBtn.addEventListener('click', () => openSettingsView());
 
   el.searchKbd.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K';
   let searchTimer = null;
@@ -5562,6 +5971,7 @@ button.group-header:hover {
     hideAuthOverlay();
     el.authTokenInput.value = '';
     connectEventSource();
+    loadSavedTheme();
     await Promise.all([loadSessions(), loadQuotas()]);
   });
 
@@ -5631,6 +6041,10 @@ button.group-header:hover {
         closeUsageView();
         return;
       }
+      if (state.settingsOpen) {
+        closeSettingsView();
+        return;
+      }
       if (state.bulkMode) {
         setBulkMode(false);
         return;
@@ -5671,6 +6085,7 @@ button.group-header:hover {
     showAuthOverlay();
   } else {
     connectEventSource();
+    loadSavedTheme();
     loadSessions();
     loadQuotas();
   }

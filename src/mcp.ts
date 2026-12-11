@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 import { AI_TOOL_INFO, AI_TOOLS, DISTANT_PAST, type AITool, type Message, type Session } from './models.ts';
 import { shortHome } from './install.ts';
 import { redact } from './redact.ts';
-import { fold, indexRanks, normalizeTerms, searchKey, type SearchHits, type SearchIndex } from './search-index.ts';
+import { containsTerm, fold, indexRanks, normalizeTerms, searchKey, termForms, type SearchHits, type SearchIndex } from './search-index.ts';
 
 export const SERVER_NAME = 'sessionmem';
 export const SERVER_VERSION = '2.0.0-alpha.0';
@@ -617,10 +617,10 @@ export class McpServer {
       const matchedTerms = new Set<string>();
       let score = 0;
       for (const term of terms) {
-        if (titleLower.includes(term)) {
+        if (containsTerm(titleLower, term)) {
           matchedTerms.add(term);
           score += 6;
-        } else if (cwdLower.includes(term) || idLower.includes(term)) {
+        } else if (containsTerm(cwdLower, term) || containsTerm(idLower, term)) {
           matchedTerms.add(term);
           score += 3;
         }
@@ -634,7 +634,7 @@ export class McpServer {
         const lower = fold(msg.text);
         let hitCount = 0;
         for (const term of terms) {
-          if (lower.includes(term)) {
+          if (containsTerm(lower, term)) {
             matchedTerms.add(term);
             hitCount += 1;
           }
@@ -994,8 +994,8 @@ function extractSnippet(text: string, terms: string[], maxLength: number): strin
   if (collapsedGraphemes.length <= maxLength) return collapsed;
   const lower = fold(collapsed);
   let firstHit: number | undefined;
-  for (const term of terms) {
-    const at = lower.indexOf(term);
+  for (const form of terms.flatMap(termForms)) {
+    const at = lower.indexOf(form);
     if (at >= 0 && (firstHit === undefined || at < firstHit)) firstHit = at;
   }
   if (firstHit === undefined) {

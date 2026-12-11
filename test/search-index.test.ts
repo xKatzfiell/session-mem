@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { EMPTY_MCP_TITLES, DEFAULT_MCP_MAX_CHARS, DEFAULT_MCP_PER_MESSAGE_MAX_CHARS, McpServer, type McpDeps } from '../src/mcp.ts';
 import { makeSession } from '../src/session-helpers.ts';
 import type { Message, Session } from '../src/models.ts';
-import { SearchIndex, fold, indexRanks, normalizeTerms, searchIndexPath, searchKey, type SearchHits, type SearchRanks } from '../src/search-index.ts';
+import { SearchIndex, fold, indexRanks, normalizeTerms, searchIndexPath, searchKey, termStem, type SearchHits, type SearchRanks } from '../src/search-index.ts';
 
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKE0123456789';
 
@@ -239,6 +239,29 @@ test('Turkish dotted and dotless i match each other in the index and in the quer
     assert.equal(index.query(['IŞIK'])?.size, 1);
     assert.equal(index.query(['isik'])?.size, 1);
     assert.equal(index.query(['ışık'])?.size, 1);
+  });
+});
+
+test('termStem strips one Turkish suffix, keeping at least 4 chars, and leaves short or stemless words alone', () => {
+  assert.equal(termStem(fold('logoyu')), 'logo');
+  assert.equal(termStem(fold('sohbetteki')), 'sohbet');
+  assert.equal(termStem(fold('dosyaları')), 'dosya');
+  assert.equal(termStem('sonlar'), undefined, 'stem would be 3 chars');
+  assert.equal(termStem('logo'), undefined, 'short terms are unchanged');
+  assert.equal(termStem('yolda'), undefined, 'short terms are unchanged');
+  assert.equal(termStem('kubernetes'), undefined);
+});
+
+test('suffixed Turkish query words find their stem in the index, and short words are unchanged', () => {
+  withIndex((index, dir) => {
+    const logo = fileSession(dir, 'logo', [msg(0, 'user', 'unrelated body')]);
+    const chat = fileSession(dir, 'chat', [msg(0, 'user', 'eski sohbet notları')]);
+    const files = fileSession(dir, 'files', [msg(0, 'user', 'dosya listesi')]);
+    index.sync([logo, chat, files], (s) => (s.sessionId === 'logo' ? 'SessionMem logo promptu' : 'Notes'));
+    assert.deepEqual([...(index.query(['logoyu']) as SearchRanks).keys()], [searchKey(logo)]);
+    assert.deepEqual([...(index.query(['sohbetteki']) as SearchRanks).keys()], [searchKey(chat)]);
+    assert.deepEqual([...(index.query(['dosyaları']) as SearchRanks).keys()], [searchKey(files)]);
+    assert.equal(index.query(['yolda'])?.size, 0);
   });
 });
 

@@ -4023,13 +4023,11 @@ button.group-header:hover {
     el.railSettingsBtn.setAttribute('aria-current', settingsActive ? 'page' : 'false');
   }
 
-  // One agent filter shared by the Sessions list, tool chips, rail rings and Usage view
+  // One agent filter shared by the Sessions list and tool chips; Usage always shows all agents
   function setAgentFilter(tool) {
     state.selectedTool = tool;
     renderToolChips();
-    renderQuotaStrip();
     loadSessions();
-    if (state.usageOpen) loadUsageAnalytics();
   }
 
   function renderQuotaStrip() {
@@ -4118,10 +4116,8 @@ button.group-header:hover {
       }
       const tipText = tipLines.join('\n');
 
-      const active = state.selectedTool === q.tool;
-
       parts.push(
-        '<button type="button" class="quota-card' + (active ? ' active' : '') + '" data-quota-tool="' + escapeHtml(q.tool) + '" aria-label="' + escapeHtml(tipText) + '" aria-pressed="' + active + '" title="' + escapeHtml(tipText) + '">' +
+        '<button type="button" class="quota-card" data-quota-tool="' + escapeHtml(q.tool) + '" aria-label="' + escapeHtml(tipText) + '" title="' + escapeHtml(tipText) + '">' +
           '<div class="quota-ring-box">' +
             '<svg class="quota-ring-svg" viewBox="0 0 42 42" aria-hidden="true">' +
               '<circle class="quota-ring-track" cx="21" cy="21" r="' + rOuter + '" stroke-width="3.2"/>' +
@@ -5105,7 +5101,7 @@ button.group-header:hover {
   let usageRequestSeq = 0;
   async function loadUsageAnalytics(opts) {
     const silent = !!(opts && opts.silent);
-    const seq = ++usageRequestSeq; // only the newest request may render, so an older tool filter cannot land last
+    const seq = ++usageRequestSeq; // only the newest request may render, so an older request cannot land last
     if (!silent && !state.usageData) {
       el.usageInner.innerHTML =
         '<div class="skeleton-row">' +
@@ -5116,9 +5112,7 @@ button.group-header:hover {
     }
     state.usageLoading = true;
     try {
-      const params = new URLSearchParams({ days: String(state.usageDays) });
-      if (state.selectedTool) params.set('tool', state.selectedTool);
-      const data = await apiFetch('/api/usage?' + params.toString());
+      const data = await apiFetch('/api/usage?days=' + state.usageDays);
       if (seq !== usageRequestSeq) return;
       state.usageData = data;
       renderUsageView();
@@ -5164,10 +5158,6 @@ button.group-header:hover {
     const rangeBtns = [7, 30, 90].map(d =>
       '<button type="button" class="usage-range-btn' + (state.usageDays === d ? ' active' : '') + '" data-usage-days="' + d + '">' + d + 'd</button>'
     ).join('');
-
-    const filterChipHtml = state.selectedTool
-      ? '<button type="button" class="btn" id="usageClearToolFilterBtn" style="height:28px;font-size:12px;">Show All Agents</button>'
-      : '';
 
     // Per-provider rows
     const providers = Array.isArray(u.providers) ? u.providers : [];
@@ -5319,7 +5309,6 @@ button.group-header:hover {
           '</div>' +
         '</div>' +
         '<div class="usage-controls">' +
-          filterChipHtml +
           '<div class="usage-range-group" role="group" aria-label="Time window">' + rangeBtns + '</div>' +
           '<button type="button" class="btn" id="usageBackBtn" style="height:28px;font-size:12px;">← Sessions</button>' +
         '</div>' +
@@ -5364,11 +5353,6 @@ button.group-header:hover {
     // Wire interactive controls inside Usage view
     const backBtn = document.getElementById('usageBackBtn');
     if (backBtn) backBtn.addEventListener('click', closeUsageView);
-
-    const clearFilterBtn = document.getElementById('usageClearToolFilterBtn');
-    if (clearFilterBtn) {
-      clearFilterBtn.addEventListener('click', () => setAgentFilter(''));
-    }
 
     const toggleDailyBtn = document.getElementById('usageToggleDailyBtn');
     if (toggleDailyBtn) {
@@ -5746,11 +5730,8 @@ button.group-header:hover {
   });
 
   el.quotaStrip.addEventListener('click', (e) => {
-    const card = e.target.closest('[data-quota-tool]');
-    if (!card) return;
-    const tool = card.getAttribute('data-quota-tool') || '';
-    // Rail icons open that agent's token usage, not just a sidebar filter
-    if (state.selectedTool !== tool) setAgentFilter(tool);
+    if (!e.target.closest('[data-quota-tool]')) return;
+    // Rings open the overall Usage view only; they do not change the agent filter
     openUsageView();
   });
 

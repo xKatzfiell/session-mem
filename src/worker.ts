@@ -929,7 +929,7 @@ export class WorkerServer {
     const titles = snapshot.titles;
     const sessions = snapshot.sessions.filter((s) => s.visibleMessageCount > 0);
     // With the index, only its candidates are scanned in memory (snippets stay in-memory, so redaction applies).
-    const ranks = indexRanks(this.deps.search, terms);
+    const ranks = indexRanks(this.deps.search, terms)?.ranks;
     const pool = ranks === undefined ? sessions : sessions.filter((s) => ranks.has(searchKey(s)));
 
     const scored: Array<{ score: number; modified: number; hit: Record<string, unknown> }> = [];

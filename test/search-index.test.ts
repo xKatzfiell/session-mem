@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { EMPTY_MCP_TITLES, DEFAULT_MCP_MAX_CHARS, DEFAULT_MCP_PER_MESSAGE_MAX_CHARS, McpServer, type McpDeps } from '../src/mcp.ts';
 import { makeSession } from '../src/session-helpers.ts';
 import type { Message, Session } from '../src/models.ts';
-import { SearchIndex, indexRanks, searchIndexPath, searchKey, type SearchRanks } from '../src/search-index.ts';
+import { SearchIndex, fold, indexRanks, normalizeTerms, searchIndexPath, searchKey, type SearchHits, type SearchRanks } from '../src/search-index.ts';
 
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKE0123456789';
 
@@ -195,8 +195,55 @@ test('a corrupt index file is dropped and rebuilt', () => {
   }
 });
 
+test('fold maps Turkish dotted and dotless i and keeps the length', () => {
+  assert.equal(fold('IŞIK'), 'isik');
+  assert.equal(fold('Işık İstanbul ĞÇÖÜ'), 'isik istanbul gcou');
+  assert.equal(fold('İ').length, 1);
+});
+
+test('normalizeTerms drops stopwords, keeps an all-stopword query, and de-duplicates', () => {
+  assert.deepEqual(normalizeTerms('claude ile en son logo'), ['claude', 'logo']);
+  assert.deepEqual(normalizeTerms('What did we LOGO logo'), ['logo']);
+  assert.deepEqual(normalizeTerms('the'), ['the']);
+});
+
+test('a title hit outranks the same word repeated in a body', () => {
+  withIndex((index, dir) => {
+    const body = fileSession(dir, 'body', [msg(0, 'user', 'zebra zebra zebra zebra zebra')], '/work/a');
+    const title = fileSession(dir, 'title', [msg(0, 'user', 'unrelated text')], '/work/b');
+    index.sync([body, title], (s) => (s.sessionId === 'title' ? 'Zebra plan' : 'Notes'));
+    const ranks = index.query(['zebra']) as SearchRanks;
+    assert.ok((ranks.get(searchKey(title)) ?? 0) > (ranks.get(searchKey(body)) ?? 0));
+  });
+});
+
+test('search: AND first, then OR over the terms when no session has them all', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'claude wrote the logo')]);
+    const b = fileSession(dir, 'b', [msg(0, 'user', 'kubernetes only')]);
+    index.sync([a, b], titleOf);
+    const or = index.search(['claude', 'kubernetes']) as SearchHits;
+    assert.equal(or.or, true);
+    assert.equal(or.ranks.size, 2);
+    const and = index.search(['claude', 'logo']) as SearchHits;
+    assert.equal(and.or, false);
+    assert.deepEqual([...and.ranks.keys()], [searchKey(a)]);
+    assert.equal((index.search(['nothing']) as SearchHits).ranks.size, 0);
+  });
+});
+
+test('Turkish dotted and dotless i match each other in the index and in the query', () => {
+  withIndex((index, dir) => {
+    const a = fileSession(dir, 'a', [msg(0, 'user', 'Işık tasarımı')]);
+    index.sync([a], () => 'Işık planı');
+    assert.equal(index.query(['IŞIK'])?.size, 1);
+    assert.equal(index.query(['isik'])?.size, 1);
+    assert.equal(index.query(['ışık'])?.size, 1);
+  });
+});
+
 test('indexRanks falls back (undefined) when the index throws', () => {
-  const throwing = { query: (): SearchRanks | undefined => { throw new Error('boom'); } };
+  const throwing = { query: (): SearchRanks | undefined => { throw new Error('boom'); }, search: () => { throw new Error('boom'); }, sync: () => {} };
   assert.equal(indexRanks(throwing, ['anything']), undefined);
   assert.equal(indexRanks(undefined, ['anything']), undefined);
 });
@@ -228,9 +275,9 @@ test('MCP sessions_search gives the same result with a throwing index as without
       return (JSON.parse(raw ?? '{}') as { result: { content: Array<{ text: string }> } }).result.content[0].text;
     };
     const indexed = new SearchIndex(join(dir, 'search-v2.sqlite'));
-    const throwing = { sync: (): void => { throw new Error('boom'); }, query: (): SearchRanks | undefined => { throw new Error('boom'); } };
+    const throwing = { sync: (): void => { throw new Error('boom'); }, search: (): SearchHits | undefined => { throw new Error('boom'); } };
     try {
-      for (const query of ['immutable fallback', 'nothing', 'missingword']) {
+      for (const query of ['immutable fallback', 'nothing', 'missingword', 'what did we immutable fallback', 'immutable kubernetes']) {
         const memory = await call(new McpServer(baseDeps()), query);
         assert.equal(await call(new McpServer(baseDeps(indexed)), query), memory, `indexed: ${query}`);
         assert.equal(await call(new McpServer(baseDeps(throwing)), query), memory, `throwing: ${query}`);
@@ -243,7 +290,7 @@ test('MCP sessions_search gives the same result with a throwing index as without
   }
 });
 
-test('searchIndexPath lives in the support dir as search-v2.sqlite', () => {
+test('searchIndexPath lives in the support dir as search-v3.sqlite', () => {
   const path = searchIndexPath({ platform: 'linux', homeDir: '/home/dev', env: {} });
-  assert.equal(path, join('/home/dev', '.config', 'sessionmem', 'search-v2.sqlite'));
+  assert.equal(path, join('/home/dev', '.config', 'sessionmem', 'search-v3.sqlite'));
 });

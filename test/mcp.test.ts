@@ -202,7 +202,10 @@ test('sessions_search: multi-word AND match, #N snippet index, char count', asyn
   const text = await call('sessions_search', { query: 'immutable fallback' });
   assert.ok(text.includes('#1 (assistant) [56 chars]'));
   assert.ok(text.includes('immutable=1'));
-  assert.equal(await call('sessions_search', { query: 'immutable kubernetes' }), "No sessions matched 'immutable kubernetes'.");
+  // No session has both words, so the OR fallback finds the one with "immutable".
+  const fallback = await call('sessions_search', { query: 'immutable kubernetes' });
+  assert.ok(fallback.includes('OR fallback, ranked by terms matched'));
+  assert.ok(fallback.includes('[matched 1 of 2 terms]'));
   assert.equal(await call('sessions_search', {}), "Missing required parameter 'query'.");
 });
 
@@ -245,7 +248,8 @@ test('empty sessions (no visible messages) are hidden from sessions_list and ses
   });
   const { call } = makeServer({ sessions: [claudeSession, empty] });
   assert.ok(!(await call('sessions_list', { limit: 25 })).includes('empty-sess-0001'));
-  assert.equal(await call('sessions_search', { query: 'context only' }), "No sessions matched 'context only'.");
+  // OR fallback may still match other sessions on one term; the empty session itself must never appear.
+  assert.ok(!(await call('sessions_search', { query: 'context only' })).includes('empty-sess-0001'));
   const read = await call('sessions_read', { session_id: 'empty-sess-0001', include_injected: true });
   assert.ok(read.includes('only context'));
 });
@@ -376,7 +380,7 @@ test('hidden sessions are excluded from list, search and read immediately, and r
   // Same server, cache still warm: hide must take effect without waiting for the TTL.
   hidden.add(hiddenSession.id);
   assert.ok(!(await call('sessions_list', {})).includes('ob-hide'));
-  assert.equal(await call('sessions_search', { query: 'token sink' }), "No sessions matched 'token sink'.");
+  assert.ok((await call('sessions_search', { query: 'token sink' })).startsWith("No sessions matched 'token sink'."));
   assert.ok((await call('sessions_read', { session_id: 'ob-hide' })).startsWith("Session not found: 'ob-hide'."));
 
   hidden.delete(hiddenSession.id);
@@ -520,4 +524,40 @@ test('since/until: no filter args keeps the old behaviour; tools/list schema sta
   assert.ok(JSON.stringify(list.result.tools).length < 2150);
   assert.ok(list.result.tools[0].inputSchema.properties.since);
   assert.ok(list.result.tools[1].inputSchema.properties.until);
+});
+
+test('sessions_search: stopwords are dropped, so a natural-language question still finds the session', async () => {
+  const { call } = makeServer({ sessions: [claudeSession] });
+  const text = await call('sessions_search', { query: 'what did we add to the immutable fallback' });
+  assert.ok(text.includes('#1 (assistant) [56 chars]'), text);
+});
+
+test('sessions_search: a title hit outranks a body-only hit, with and without the index', async () => {
+  const body = sess('body-only', [msg(0, 'user', 'zebra zebra zebra zebra zebra')], { title: 'Notes' });
+  const title = sess('title-hit', [msg(0, 'user', 'unrelated text')], { title: 'Zebra plan' });
+  const { call } = makeServer({ sessions: [body, title] });
+  const text = await call('sessions_search', { query: 'zebra' });
+  assert.ok(text.indexOf('title-hit') < text.indexOf('body-only'), text);
+});
+
+test('sessions_search: Turkish dotless and dotted i fold both ways', async () => {
+  const turkish = sess('tr-1', [msg(0, 'user', 'Ekran tasarımı')], { title: 'Işık planı' });
+  const { call } = makeServer({ sessions: [turkish] });
+  assert.ok((await call('sessions_search', { query: 'IŞIK' })).includes('tr-1'));
+  assert.ok((await call('sessions_search', { query: 'isik' })).includes('tr-1'));
+});
+
+test('sessions_search: an empty result names up to 3 closest titles, under 300 chars', async () => {
+  const sessions = [
+    sess('a1', [msg(0, 'user', 'x')], { title: 'Logo redesign for claude' }),
+    sess('a2', [msg(0, 'user', 'x')], { title: 'Logo export' }),
+    sess('a3', [msg(0, 'user', 'x')], { title: 'Database migration' }),
+    sess('a4', [msg(0, 'user', 'x')], { title: 'Kubernetes notes' }),
+  ];
+  const { call } = makeServer({ sessions });
+  // No codex session exists, so the tool filter empties the result; the closest titles still come from all sessions.
+  const text = await call('sessions_search', { query: 'logo', tool: 'codex' });
+  assert.ok(text.startsWith("No sessions matched 'logo'."), text);
+  assert.ok(text.endsWith(' Closest: "Logo redesign for claude", "Logo export", "Database migration"'), text);
+  assert.ok(text.length < 300, `length ${text.length}`);
 });

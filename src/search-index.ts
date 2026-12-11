@@ -1,4 +1,4 @@
-// SQLite FTS5 index for sessions_search and /api/search. SessionMem's own DB (search-v2.sqlite in the
+// SQLite FTS5 index for sessions_search and /api/search. SessionMem's own DB (search-v3.sqlite in the
 // support dir), opened read-write. It only ever stores text that went through `redact()`: secrets and
 // <private> blocks never reach the file. Any failure leaves the caller on the in-memory scan.
 
@@ -9,7 +9,39 @@ import type { Session } from './models.ts';
 import { currentContext, supportDir, type PlatformContext } from './platform.ts';
 import { redact } from './redact.ts';
 
-export const SEARCH_INDEX_FILENAME = 'search-v2.sqlite';
+export const SEARCH_INDEX_FILENAME = 'search-v3.sqlite';
+
+const FOLD_MAP: Record<string, string> = { ı: 'i', ş: 's', ğ: 'g', ç: 'c', ö: 'o', ü: 'u' };
+
+/**
+ * Case and Turkish fold used for indexing AND querying. `İ` is mapped before lowercasing (JS would keep a
+ * combining dot), and `ı` must become `i`: SQLite's remove_diacritics does not fold dotless i. Keeps length.
+ */
+export function fold(text: string): string {
+  return text.replace(/İ/g, 'i').toLowerCase().replace(/[ışğçöü]/g, (c) => FOLD_MAP[c] ?? c);
+}
+
+const STOPWORDS = new Set(
+  ['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'with', 'what', 'did', 'we', 'i',
+    'ile', 've', 'bir', 'bu', 'şu', 'ne', 'en', 'son', 'mı', 'da', 'de', 'ki', 'için', 'gibi', 'nasıl', 'neden']
+    .map(fold),
+);
+
+/**
+ * Query words: folded, de-duplicated, stopwords dropped. A query made only of stopwords keeps them all,
+ * so "the" still searches for "the". Shared by the index and the in-memory scan so both agree.
+ */
+export function normalizeTerms(rawQuery: string): string[] {
+  const all = [...new Set(fold(rawQuery).split(/\s+/).filter(Boolean))];
+  const content = all.filter((term) => !STOPWORDS.has(term));
+  return content.length > 0 ? content : all;
+}
+
+/** `or`: no session had every term, so the ranks are for sessions that matched at least one. */
+export interface SearchHits {
+  ranks: SearchRanks;
+  or: boolean;
+}
 
 /** Same busy timeout as the telemetry index. */
 const BUSY_TIMEOUT_MS = 1500;
@@ -32,7 +64,7 @@ export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
 
 /** What the search handlers need. `undefined` means "scan in memory instead". */
 export interface SessionSearch {
-  query(terms: string[]): SearchRanks | undefined;
+  search(terms: string[]): SearchHits | undefined;
   close?(): void;
 }
 
@@ -92,13 +124,13 @@ export class SearchIndex implements SessionSearch {
           if (seen.has(key)) continue;
           seen.add(key);
           const { mtime, size } = fileStamp(session);
-          const title = redact(titleOf(session));
+          const title = fold(redact(titleOf(session)));
           const row = existing.get(key);
           if (row !== undefined && row.path === session.path && row.mtime === mtime && row.size === size && row.title === title) {
             continue;
           }
-          const body = visibleText(session);
-          const location = redact(`${session.cwd} ${session.sessionId}`);
+          const body = fold(visibleText(session));
+          const location = fold(redact(`${session.cwd} ${session.sessionId}`));
           if (row === undefined) {
             const { rid } = stmts.insertDoc.get(key, session.id, session.path, mtime, size, title, session.modified.getTime()) as { rid: number | bigint };
             stmts.insertText.run(Number(rid), title, location, body);
@@ -130,12 +162,30 @@ export class SearchIndex implements SessionSearch {
    */
   query(terms: readonly string[]): SearchRanks | undefined {
     if (!this.synced || this.stmts === undefined || terms.length === 0) return undefined;
+    const folded = terms.map(fold);
     // Terms with no letter or digit match nothing in FTS5; the in-memory scan keeps their old behavior.
-    if (terms.some((term) => !/[\p{L}\p{N}]/u.test(term))) return undefined;
+    if (folded.some((term) => !/[\p{L}\p{N}]/u.test(term))) return undefined;
     try {
       // Each term is a quoted phrase, so `*`, `-`, `:`, `NEAR` and `"` are literal (a `"` is doubled). The
-      // trailing `*` is ours: prefix match on the last token, closer to the old substring scan than whole words.
-      const match = terms.map((term) => `"${term.replaceAll('"', '""')}"*`).join(' ');
+      // trailing `*` is ours: every term is a prefix match, closer to the old substring scan than whole words.
+      return this.run(folded.map(phrase).join(' '));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** AND first; if no session has every term and there are several, OR over the terms (`or: true`). */
+  search(terms: readonly string[]): SearchHits | undefined {
+    const and = this.query(terms);
+    if (and === undefined) return undefined;
+    if (and.size > 0 || terms.length < 2) return { ranks: and, or: false };
+    const or = this.run(terms.map(fold).map(phrase).join(' OR '));
+    return or === undefined ? undefined : { ranks: or, or: true };
+  }
+
+  private run(match: string): SearchRanks | undefined {
+    if (this.stmts === undefined) return undefined;
+    try {
       const rows = this.stmts.query.all(match) as Array<{ key: string; rank: number }>;
       const ranks: SearchRanks = new Map();
       for (const row of rows) ranks.set(row.key, -row.rank);
@@ -152,6 +202,10 @@ export class SearchIndex implements SessionSearch {
       // Already closed.
     }
   }
+}
+
+function phrase(term: string): string {
+  return `"${term.replaceAll('"', '""')}"*`;
 }
 
 /** Source file stamp, or the session's own mtime when the file cannot be stat'ed (size -1 marks that). */
@@ -221,7 +275,8 @@ function openAndSetUp(path: string): Opened | undefined {
       deleteDoc: db.prepare('DELETE FROM docs WHERE rid = ?'),
       insertText: db.prepare('INSERT INTO fts(rowid, title, location, body) VALUES(?, ?, ?, ?)'),
       deleteText: db.prepare('DELETE FROM fts WHERE rowid = ?'),
-      query: db.prepare('SELECT docs.key AS key, bm25(fts) AS rank FROM fts JOIN docs ON docs.rid = fts.rowid WHERE fts MATCH ?'),
+      // Column weights in table order (title, location, body): a title hit outranks the same word in a body.
+      query: db.prepare('SELECT docs.key AS key, bm25(fts, 10, 4, 1) AS rank FROM fts JOIN docs ON docs.rid = fts.rowid WHERE fts MATCH ?'),
     };
     for (const suffix of SIDECAR_SUFFIXES) {
       try {
@@ -242,9 +297,9 @@ function openAndSetUp(path: string): Opened | undefined {
 }
 
 /** Ranks for `terms` from the index, or `undefined` when the caller should scan in memory. Never throws. */
-export function indexRanks(index: SessionSearch | undefined, terms: readonly string[]): SearchRanks | undefined {
+export function indexRanks(index: SessionSearch | undefined, terms: readonly string[]): SearchHits | undefined {
   try {
-    return index?.query([...terms]);
+    return index?.search([...terms]);
   } catch {
     return undefined;
   }

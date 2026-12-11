@@ -1,7 +1,8 @@
-import { VIEWS } from '../app/views';
+import { useHiddenSessions } from '../api';
 import type { View } from '../app/useView';
+import { QuotaRings } from '../rail/QuotaRings';
 import { IconButton } from './ui';
-import { IconSidebar } from './icons';
+import { IconLinks, IconSessions, IconSettings, IconSidebar } from './icons';
 
 interface IconRailProps {
   view: View;
@@ -10,38 +11,54 @@ interface IconRailProps {
   onToggleSidebar: () => void;
 }
 
-/** Leftmost column: app mark, view switcher, and the sidebar toggle (always visible, so a hidden sidebar can come back). */
+const current = (active: boolean) => (active ? 'bg-active text-primary' : undefined);
+
+/**
+ * Leftmost column. Top: sidebar toggle (always visible, so a hidden sidebar can come back), Sessions, Links.
+ * Bottom: agent quota rings (hover or focus opens the usage card; click opens Usage), hidden sessions, settings.
+ */
 export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconRailProps) {
+  const hiddenCount = useHiddenSessions().data?.total ?? 0;
   const toggleLabel = sidebarHidden ? 'Show sessions (Cmd+B)' : 'Hide sessions (Cmd+B)';
+  const hiddenLabel = hiddenCount > 0 ? `Hidden sessions (${hiddenCount})` : 'Hidden sessions';
+
   return (
     <nav aria-label="Main" className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-hairline bg-frame py-3">
       <div aria-hidden="true" className="mb-2 flex size-8 items-center justify-center rounded-md bg-canvas text-11 font-bold text-accent">
         SM
       </div>
-      <IconButton
-        label={toggleLabel}
-        aria-expanded={!sidebarHidden}
-        aria-controls="session-sidebar"
-        onClick={onToggleSidebar}
-      >
+      <IconButton label={toggleLabel} aria-expanded={!sidebarHidden} aria-controls="session-sidebar" onClick={onToggleSidebar}>
         <IconSidebar />
       </IconButton>
       <div className="mt-2 flex flex-col items-center gap-2">
-        {VIEWS.map(({ id, label, Icon }) => {
-          const current = id === view;
-          return (
-            <IconButton
-              key={id}
-              label={label}
-              aria-current={current ? 'page' : undefined}
-              onClick={() => onView(id)}
-              className={current ? 'bg-active text-primary' : undefined}
-            >
-              <Icon />
-            </IconButton>
-          );
-        })}
+        <IconButton label="Sessions" aria-current={view === 'sessions' ? 'page' : undefined} className={current(view === 'sessions')} onClick={() => onView('sessions')}>
+          <IconSessions />
+        </IconButton>
+        <IconButton label="Links" aria-current={view === 'links' ? 'page' : undefined} className={current(view === 'links')} onClick={() => onView('links')}>
+          <IconLinks />
+        </IconButton>
       </div>
+      <div className="min-h-0 flex-1" aria-hidden="true" />
+      <QuotaRings onOpenUsage={() => onView('usage')} />
+      <span className="relative inline-flex">
+        {/* Hidden-sessions list is not ported yet; the count is what this button shows for now. */}
+        <IconButton label={hiddenLabel} disabled>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 2l12 12" />
+            <path d="M6.6 6.6A2 2 0 0 0 9.4 9.4" />
+            <path d="M4.2 4.3C2.7 5.3 1.7 6.8 1.5 8c.9 2.7 3.5 4.5 6.5 4.5 1.1 0 2.1-.2 3-.7" />
+            <path d="M7.1 3.6c.3-.1.6-.1.9-.1 3 0 5.6 1.8 6.5 4.5-.3.9-.8 1.7-1.5 2.4" />
+          </svg>
+        </IconButton>
+        {hiddenCount > 0 && (
+          <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 min-w-4 rounded-pill bg-solid px-1 text-center text-11 leading-4 font-medium text-on-solid tabular-nums">
+            {hiddenCount > 99 ? '99+' : hiddenCount}
+          </span>
+        )}
+      </span>
+      <IconButton label="Settings" aria-current={view === 'settings' ? 'page' : undefined} className={current(view === 'settings')} onClick={() => onView('settings')}>
+        <IconSettings />
+      </IconButton>
     </nav>
   );
 }

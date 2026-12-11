@@ -23,6 +23,12 @@ export const IconSettings = () => (
     <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
   </Icon>
 );
+export const IconGauge = () => (
+  <Icon size={14}>
+    <path d="m12 14 4-4" />
+    <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+  </Icon>
+);
 export const IconSidebar = () => (
   <Icon>
     <rect x="3" y="4" width="18" height="16" rx="2" />

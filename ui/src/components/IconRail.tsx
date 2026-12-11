@@ -41,7 +41,7 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
           alt=""
           width={32}
           height={32}
-          className="block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_2px_7px_color-mix(in_oklab,var(--color-accent)_55%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
+          className="block size-8 object-contain [filter:drop-shadow(0_0_0.5px_rgb(255_255_255/0.55))_drop-shadow(0_1px_3px_color-mix(in_oklab,var(--color-accent)_30%,transparent))] transition-transform duration-base ease-openbot group-hover:scale-110 group-active:scale-95 motion-safe:animate-logo-nudge motion-reduce:transition-none"
         />
       </button>
       {/* On phones the sidebar is a drawer; the logo above opens it. */}

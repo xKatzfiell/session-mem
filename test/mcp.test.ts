@@ -6,6 +6,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DISTANT_PAST, type AITool, type Message, type Session } from '../src/models.ts';
 import {
@@ -18,6 +21,7 @@ import {
   type McpTitles,
   type McpToolActivity,
 } from '../src/mcp.ts';
+import { SearchIndex } from '../src/search-index.ts';
 
 const HOME = '/Users/dev';
 
@@ -548,6 +552,42 @@ test('sessions_search: Turkish dotless and dotted i fold both ways', async () =>
   const { call } = makeServer({ sessions: [turkish] });
   assert.ok((await call('sessions_search', { query: 'IŞIK' })).includes('tr-1'));
   assert.ok((await call('sessions_search', { query: 'isik' })).includes('tr-1'));
+});
+
+test('sessions_search: suffixed Turkish words find the stem, with the index and in memory alike', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'search-tr-'));
+  const logo = sess('logo-1', [msg(0, 'user', 'Ekran görüntüsünü ekledik')], { title: 'SessionMem logo promptu' });
+  const files = sess('files-1', [msg(0, 'user', 'Dosyaların listesi')], { title: 'dosya düzeni' });
+  const sessions = [logo, files];
+  const deps = (search?: McpDeps['search']): McpDeps => ({
+    homeDir: HOME,
+    loadSessions: async () => sessions,
+    loadTitles: async () => EMPTY_MCP_TITLES,
+    preferences: async () => ({
+      disabledTools: new Set(),
+      hideOpenBotDuplicates: false,
+      mcpPerMessageMaxChars: 6_000,
+      mcpMaxChars: 16_000,
+    }),
+    search,
+  });
+  const indexed = new SearchIndex(join(dir, 'search-v3.sqlite'));
+  const call = async (server: McpServer, query: string): Promise<string> => {
+    const raw = await server.handleRawLine(JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_search', arguments: { query } },
+    }));
+    return (JSON.parse(raw ?? '{}') as { result: { content: Array<{ text: string }> } }).result.content[0].text;
+  };
+  try {
+    for (const [query, expected] of [['claude ile en son logoyu ne yaptık', 'logo-1'], ['dosyaları', 'files-1']] as const) {
+      const memory = await call(new McpServer(deps()), query);
+      assert.ok(memory.includes(expected), `in memory: ${memory}`);
+      assert.equal(await call(new McpServer(deps(indexed)), query), memory, `indexed: ${query}`);
+    }
+  } finally {
+    indexed.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('sessions_search: an empty result names up to 3 closest titles, under 300 chars', async () => {

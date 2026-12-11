@@ -37,6 +37,29 @@ export function normalizeTerms(rawQuery: string): string[] {
   return content.length > 0 ? content : all;
 }
 
+/** Common Turkish suffixes (already folded), longest first. Turkish is agglutinative, so "logoyu" must reach "logo". */
+const TURKISH_SUFFIXES = ['lerinden', 'larindan', 'lerinde', 'larinda', 'leri', 'lari', 'ler', 'lar', 'deki', 'daki',
+  'teki', 'taki', 'inde', 'inda', 'unde', 'unda', 'nin', 'nun', 'in', 'un', 'yi', 'yu', 'yla', 'yle', 'la', 'le',
+  'de', 'da', 'te', 'ta', 'den', 'dan', 'ten', 'tan', 'i', 'u', 'e', 'a'];
+
+/** Stem of a folded term with one suffix stripped (stem kept at 4+ chars), or `undefined` when none applies. */
+export function termStem(term: string): string | undefined {
+  if (term.length < 6) return undefined;
+  const suffix = TURKISH_SUFFIXES.find((s) => term.endsWith(s) && term.length - s.length >= 4);
+  return suffix === undefined ? undefined : term.slice(0, -suffix.length);
+}
+
+/** The folded term and, when it has a suffix, its stem. A text matches the term if it holds any form. */
+export function termForms(term: string): string[] {
+  const stem = termStem(term);
+  return stem === undefined ? [term] : [term, stem];
+}
+
+/** Whether folded `text` holds `term`, or its stem when it has a suffix. */
+export function containsTerm(text: string, term: string): boolean {
+  return termForms(term).some((form) => text.includes(form));
+}
+
 /** `or`: no session had every term, so the ranks are for sessions that matched at least one. */
 export interface SearchHits {
   ranks: SearchRanks;
@@ -168,7 +191,8 @@ export class SearchIndex implements SessionSearch {
     try {
       // Each term is a quoted phrase, so `*`, `-`, `:`, `NEAR` and `"` are literal (a `"` is doubled). The
       // trailing `*` is ours: every term is a prefix match, closer to the old substring scan than whole words.
-      return this.run(folded.map(phrase).join(' '));
+      // Explicit AND: FTS5 rejects a parenthesized group followed by an implicit-AND phrase.
+      return this.run(folded.map(termClause).join(' AND '));
     } catch {
       return undefined;
     }
@@ -179,7 +203,7 @@ export class SearchIndex implements SessionSearch {
     const and = this.query(terms);
     if (and === undefined) return undefined;
     if (and.size > 0 || terms.length < 2) return { ranks: and, or: false };
-    const or = this.run(terms.map(fold).map(phrase).join(' OR '));
+    const or = this.run(terms.map(fold).map(termClause).join(' OR '));
     return or === undefined ? undefined : { ranks: or, or: true };
   }
 
@@ -206,6 +230,12 @@ export class SearchIndex implements SessionSearch {
 
 function phrase(term: string): string {
   return `"${term.replaceAll('"', '""')}"*`;
+}
+
+/** A term, or `(term OR stem)` for a suffixed Turkish word (see termStem). */
+function termClause(term: string): string {
+  const forms = termForms(term).map(phrase);
+  return forms.length === 1 ? forms[0] : `(${forms.join(' OR ')})`;
 }
 
 /** Source file stamp, or the session's own mtime when the file cannot be stat'ed (size -1 marks that). */

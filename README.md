@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/icons/sessionmem.png" alt="SessionMem" width="96" height="96">
+  <img src="docs/logo.png" alt="SessionMem" width="128" height="128">
 </p>
 
 <h1 align="center">Your past AI coding sessions, searchable from every agent.</h1>

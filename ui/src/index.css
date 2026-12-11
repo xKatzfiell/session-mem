@@ -180,3 +180,16 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Dialogs ease in instead of appearing at once; the backdrop fades. Reduced motion keeps the fade, drops the scale. */
+dialog[open] {
+  transition: opacity var(--duration-base) var(--ease-openbot), scale var(--duration-base) var(--ease-openbot);
+  @starting-style { opacity: 0; scale: 0.96; }
+}
+dialog[open]::backdrop {
+  transition: opacity var(--duration-base) linear;
+  @starting-style { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] { @starting-style { scale: 1; } }
+}

@@ -33,9 +33,11 @@ export const ClearGlyph = () => (
 );
 
 export const ChevronGlyph = ({ open }: { open: boolean }) => (
-  <Glyph size={10}>
-    <path d={open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'} />
-  </Glyph>
+  <span className={`inline-flex transition-transform duration-fast ease-openbot ${open ? 'rotate-90' : ''}`}>
+    <Glyph size={10}>
+      <path d="M6 4l4 4-4 4" />
+    </Glyph>
+  </span>
 );
 
 export const CheckGlyph = () => (

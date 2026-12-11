@@ -85,7 +85,7 @@ export function Popover({
       aria-label={label}
       onKeyDown={onKeyDown}
       style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
-      className={`fixed z-50 rounded-lg border border-hairline bg-surface p-1 text-primary shadow-popover ${className}`}
+      className={`fixed z-50 origin-top rounded-lg border border-hairline bg-surface p-1 text-primary shadow-popover transition-[opacity,scale] duration-fast ease-openbot starting:scale-97 starting:opacity-0 motion-reduce:starting:scale-100 ${className}`}
     >
       {children}
     </div>,

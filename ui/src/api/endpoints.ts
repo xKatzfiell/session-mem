@@ -1,0 +1,84 @@
+// Every endpoint the UI uses. Reads are URL builders (hooks.ts fetches them); writes are typed functions
+// that return a MutationResult. Each route is listed in src/worker.ts route().
+import { mutate, type MutationResult } from './client';
+import type {
+  AITool,
+  DeleteResponseDTO,
+  HideResponseDTO,
+  OpenResponseDTO,
+  PinResponse,
+  SettingsPatch,
+  SettingsSaveResponse,
+  TransferResponseDTO,
+  UnhideRequestDTO,
+  UnhideResponseDTO,
+} from './types';
+
+type Params = Record<string, string | number | boolean | undefined | null>;
+
+function withQuery(path: string, params?: Params): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value === undefined || value === null || value === '') continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** GET paths. Pass them to useResource / the hooks in hooks.ts. */
+export const readPaths = {
+  health: () => '/api/health',
+  /** GET /api/sessions: `tool` is an agent id, `q` the search text (both optional). */
+  sessions: (params: { q?: string; tool?: AITool | ''; limit?: number } = {}) =>
+    withQuery('/api/sessions', params),
+  /** GET /api/sessions/{id}: returns { session } (see SessionDetailEnvelopeDTO). */
+  session: (id: string) => `/api/sessions/${encodeURIComponent(id)}`,
+  /** GET /api/search: empty `q` is valid and returns no hits. */
+  search: (params: { q: string; tool?: AITool | ''; limit?: number; offset?: number }) =>
+    withQuery('/api/search', params),
+  hidden: () => '/api/hidden',
+  quotas: () => '/api/quotas',
+  usage: (params: { days?: number; tool?: AITool | '' } = {}) => withQuery('/api/usage', params),
+  links: () => '/api/links',
+  settings: () => '/api/settings',
+} as const;
+
+// Writes. Session IDs only: the worker never accepts a path or command from the client.
+
+/** POST /api/open: opens (resumes) a session in its agent. */
+export function openSession(id: string): Promise<MutationResult<OpenResponseDTO>> {
+  return mutate('/api/open', { method: 'POST', body: { session: id } });
+}
+
+/** POST /api/transfer: hands the session to another agent. `clipboardMarkdown` is set when a handoff was made. */
+export function transferSession(id: string, target: AITool): Promise<MutationResult<TransferResponseDTO>> {
+  return mutate('/api/transfer', { method: 'POST', body: { session: id, target } });
+}
+
+/** POST /api/delete: moves to Trash (or removes on Windows). Shared-database sessions are refused. */
+export function deleteSessions(ids: string[]): Promise<MutationResult<DeleteResponseDTO>> {
+  return mutate('/api/delete', { method: 'POST', body: { sessions: ids } });
+}
+
+/** POST /api/hide: hides sessions (titles.json). Reversible with unhideSessions. */
+export function hideSessions(ids: string[]): Promise<MutationResult<HideResponseDTO>> {
+  return mutate('/api/hide', { method: 'POST', body: { sessions: ids } });
+}
+
+/** POST /api/unhide: pass `{ sessions }`, `{ session }`, `{ tool }` or `{ all: true }`. */
+export function unhideSessions(body: UnhideRequestDTO): Promise<MutationResult<UnhideResponseDTO>> {
+  return mutate('/api/unhide', { method: 'POST', body });
+}
+
+/** POST /api/pin: pins or unpins sessions. */
+export function setPinned(ids: string[], pinned: boolean): Promise<MutationResult<PinResponse>> {
+  return mutate('/api/pin', { method: 'POST', body: { sessions: ids, pinned } });
+}
+
+/** PUT /api/settings: partial update (known keys only, strictly typed on the server). */
+export function saveSettings(patch: SettingsPatch): Promise<MutationResult<SettingsSaveResponse>> {
+  return mutate('/api/settings', { method: 'PUT', body: patch });
+}
+
+// Note: the server has no rename endpoint yet. The legacy UI does not rename either.

@@ -22,14 +22,14 @@ export function AgentIcon({ tool, size = 16 }: { tool: string; size?: number }) 
     return (
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center justify-center rounded bg-neutral-700 text-[10px] font-semibold uppercase text-neutral-200"
+        className="flex shrink-0 items-center justify-center rounded-xs bg-active text-11 font-semibold uppercase text-secondary"
         style={{ width: size, height: size }}
       >
         {tool.charAt(0)}
       </span>
     );
   }
-  // Light and dark variants; the one for the active colour scheme is shown (Tailwind dark: = prefers-color-scheme).
+  // Light and dark PNGs; `dark:` follows data-theme, which theme.ts always sets (system resolved to light or dark).
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
       <img

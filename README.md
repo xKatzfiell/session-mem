@@ -36,7 +36,7 @@
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&theme=dark&legend=top-left" />
      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
-     <img alt="Star History Chart" width="600" src="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
+     <img alt="Star History Chart" width="800" src="https://api.star-history.com/chart?repos=xkatzfiell/session-mem&type=date&legend=top-left" />
    </picture>
   </a>
 </p>
@@ -71,7 +71,7 @@ The first visit needs the `?token=` link. The token is saved, so the bare URL wo
 ## Usage
 
 <p align="center">
-  <img src="docs/demo.gif" alt="SessionMem web UI demo: filter by agent, full-text search, open a chat, swipe a row for Pin, Hide and Trash, the Threads graph, and Usage" width="900">
+  <img src="docs/demo.gif" alt="SessionMem web UI demo: filter by agent, full-text search, open a chat, swipe a row for Pin, Hide and Trash, the Threads graph, and Usage" width="800">
 </p>
 <p align="center"><sub>Filter by agent → full-text search → open a chat → swipe for Pin / Hide / Trash → Threads → Usage. Demo data, not real sessions.</sub></p>
 

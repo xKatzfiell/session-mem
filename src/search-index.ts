@@ -42,7 +42,9 @@ export function normalizeTerms(rawQuery: string): string[] {
 export const RANK_MIN_TERMS = 3;
 
 const AGENT_BY_NAME = new Map<string, AITool>(
-  AI_TOOLS.flatMap((tool): Array<[string, AITool]> => [[tool, tool], [fold(AI_TOOL_INFO[tool].displayName), tool]]),
+  // Names under 3 chars ("pi") are ordinary words too often to act as a filter.
+  AI_TOOLS.flatMap((tool): Array<[string, AITool]> => [[tool, tool], [fold(AI_TOOL_INFO[tool].displayName), tool]])
+    .filter(([name]) => name.length >= 3),
 );
 
 /**
@@ -150,7 +152,7 @@ export function searchKey(session: Pick<Session, 'id' | 'path'>): string {
 
 /** What the search handlers need. `undefined` means "scan in memory instead". */
 export interface SessionSearch {
-  search(terms: string[], keep?: (key: string) => boolean): SearchHits | undefined;
+  search(terms: string[], keep?: (key: string) => boolean, ranked?: boolean): SearchHits | undefined;
   close?(): void;
 }
 
@@ -255,11 +257,11 @@ export class SearchIndex implements SessionSearch {
    * Three or more terms: OR over the terms, ranked by bm25 (`ranked: true`), so a rare title hit can beat a
    * session that has more common words. Fewer terms: AND first; if no session has every term, OR (`or: true`).
    */
-  search(terms: readonly string[], keep?: (key: string) => boolean): SearchHits | undefined {
+  search(terms: readonly string[], keep?: (key: string) => boolean, ranked = terms.length >= RANK_MIN_TERMS): SearchHits | undefined {
     // `keep` applies the caller's scope (agent, folder, dates) before AND-vs-OR is decided, so out-of-scope sessions
     // cannot satisfy the AND and suppress the fallback.
     const scoped = (ranks: SearchRanks): SearchRanks => (keep === undefined ? ranks : new Map([...ranks].filter(([key]) => keep(key))));
-    if (terms.length >= RANK_MIN_TERMS) {
+    if (ranked) {
       const ranks = this.matchRanks(terms, ' OR ');
       return ranks === undefined ? undefined : { ranks: scoped(ranks), or: true, ranked: true };
     }
@@ -409,9 +411,9 @@ function openAndSetUp(path: string): Opened | undefined {
 }
 
 /** Ranks for `terms` from the index, or `undefined` when the caller should scan in memory. Never throws. */
-export function indexRanks(index: SessionSearch | undefined, terms: readonly string[], keep?: (key: string) => boolean): SearchHits | undefined {
+export function indexRanks(index: SessionSearch | undefined, terms: readonly string[], keep?: (key: string) => boolean, ranked?: boolean): SearchHits | undefined {
   try {
-    return index?.search([...terms], keep);
+    return index?.search([...terms], keep, ranked);
   } catch {
     return undefined;
   }

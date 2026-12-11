@@ -324,7 +324,7 @@ test('splitAgentTerm turns one named agent into a filter, and leaves other queri
   assert.deepEqual(splitAgentTerm(fold('Antigravity notes').split(' ')), { tool: 'gemini', terms: ['notes'] });
   assert.deepEqual(splitAgentTerm(['claude']), { terms: ['claude'] }, 'a lone agent name stays a search word');
   assert.deepEqual(splitAgentTerm(['claude', 'codex', 'logo']), { terms: ['claude', 'codex', 'logo'] }, 'two agents: no filter');
-  assert.deepEqual(splitAgentTerm(['logo', 'pi']), { tool: 'pi', terms: ['logo'] });
+  assert.deepEqual(splitAgentTerm(['logo', 'pi']), { terms: ['logo', 'pi'] }, 'names under 3 chars are plain words');
 });
 
 test('three or more terms rank by bm25 (ranked, OR); one or two keep AND', () => {

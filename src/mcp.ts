@@ -552,7 +552,7 @@ export class McpServer {
   }
 
   /** Syncs the index from `loaded` (titles as shown), then returns its hits. `undefined` means scan in memory. */
-  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[], keep: (key: string) => boolean): SearchHits | undefined {
+  private searchRanks(loaded: Session[], titles: McpTitles, terms: string[], keep: (key: string) => boolean, ranked: boolean): SearchHits | undefined {
     const index = this.deps.search;
     if (index === undefined) return undefined;
     try {
@@ -560,7 +560,7 @@ export class McpServer {
     } catch {
       return undefined;
     }
-    return indexRanks(index, terms, keep);
+    return indexRanks(index, terms, keep, ranked);
   }
 
   private async runSessionsSearch(args: Args): Promise<Record<string, unknown>> {
@@ -576,7 +576,8 @@ export class McpServer {
     const agent: { tool?: AITool; terms: string[] } = toolArg === undefined ? splitAgentTerm(words) : { terms: words };
     const toolFilter = toolArg ?? agent.tool;
     const terms = agent.terms;
-    const ranked = terms.length >= RANK_MIN_TERMS;
+    // Sentence-ness counts the agent name too: "claude ile logoyu yaptık" is a sentence even with claude as the filter.
+    const ranked = words.length >= RANK_MIN_TERMS && terms.length >= 2;
     const time = timeFilter(args);
     if (time.error) return toolResult(time.error, true);
     const projectFilter = (strArg(args.project) ?? '').trim().toLowerCase();
@@ -596,7 +597,7 @@ export class McpServer {
       && (!projectFilter || s.cwd.toLowerCase().includes(projectFilter))
       && s.modified.getTime() >= time.from && s.modified.getTime() < time.to;
     const eligible = new Set(sessions.filter(inScope).map(searchKey));
-    const indexed = this.searchRanks(loaded, titles, terms, (key) => eligible.has(key));
+    const indexed = this.searchRanks(loaded, titles, terms, (key) => eligible.has(key), ranked);
     const pool = indexed === undefined ? sessions : sessions.filter((s) => indexed.ranks.has(searchKey(s)));
 
     /** Per term: in the title, in the folder or id, and how many visible messages hold it. */

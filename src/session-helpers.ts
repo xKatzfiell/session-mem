@@ -525,6 +525,7 @@ export interface SessionInit {
   messages: Message[];
   modified?: Date;
   nativeTitle?: string | null;
+  readRefs?: string[];
 }
 
 /**
@@ -557,6 +558,7 @@ export function makeSession(init: SessionInit): Session {
     injectedMessageCount: injected,
     isOpenBotManaged: (init.tool === 'claude' || init.tool === 'codex')
       && (init.cwd.includes('/OpenBot/Agents') || hasOpenBotWrapper),
+    readRefs: init.readRefs ?? [],
   };
 }
 

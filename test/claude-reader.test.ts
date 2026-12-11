@@ -147,3 +147,17 @@ test('folderFilter skips other project folders before any file is parsed', () =>
     assert.deepEqual(sessions.map((s) => s.cwd), ['/-work-app']);
   });
 });
+
+test('records session_id of SessionMem sessions_read tool calls, and nothing from other tools', () => {
+  withTempDir((root) => {
+    const project = join(root, 'my-project');
+    mkdirSync(project, { recursive: true });
+    writeFileSync(join(project, 'reader-1.jsonl'), [
+      '{"type":"user","cwd":"/tmp/p","message":{"content":"look at the other chat"}}',
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__sessionmem__sessions_read","input":{"session_id":"claude:standard:abc"}},{"type":"tool_use","name":"mcp__sessionmem__sessions_search","input":{"session_id":"nope"}},{"type":"tool_use","name":"Bash","input":{"session_id":"nope"}}]}}',
+      '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__sessionmem__sessions_read","input":{}}]}}',
+    ].join('\n'));
+    const [session] = claudeSessions(root);
+    assert.deepEqual(session?.readRefs, ['claude:standard:abc']);
+  });
+});

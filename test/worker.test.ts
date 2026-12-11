@@ -795,6 +795,20 @@ test('list hides hidden sessions, sorts pinned first, uses custom titles and cou
   }
 });
 
+test('links API needs auth, returns the link shape, and only GET is allowed', async () => {
+  const h = await startHarness();
+  try {
+    assert.equal((await send(h.port, { path: '/api/links' })).status, 401);
+    assert.equal((await send(h.port, { method: 'POST', path: '/api/links', headers: auth })).status, 405);
+    const res = await send(h.port, { path: '/api/links', headers: auth });
+    assert.equal(res.status, 200);
+    // The fixture chats share no transfer or read, so the links list is empty.
+    assert.deepEqual(res.json(), { links: [], sessions: [] });
+  } finally {
+    await h.stop();
+  }
+});
+
 test('list filters by tool and by query terms, and clamps limit', async () => {
   const h = await startHarness();
   try {

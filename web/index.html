@@ -477,6 +477,18 @@ button:disabled {
   scrollbar-width: none;
 }
 
+/* Links view: one row per connection between two chats */
+.links-inner { display: flex; flex-direction: column; gap: 12px; padding: 24px 28px; max-width: 880px; width: 100%; }
+.links-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-elevated); font-size: 13px; }
+.link-title { all: unset; cursor: pointer; font-weight: 600; color: var(--text-primary); }
+.link-title:hover { text-decoration: underline; }
+.link-title:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
+.link-agent, .link-date { color: var(--text-muted); font-size: 12px; }
+.link-arrow { color: var(--text-muted); }
+.link-kind { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-secondary, var(--text-muted)); }
+.links-empty { color: var(--text-muted); font-size: 13px; }
+
 /* Icon rail (far left): Sessions and Usage on top, quota rings and hidden sessions at the bottom */
 .icon-rail {
   width: 64px;
@@ -2750,6 +2762,12 @@ button.group-header:hover {
         <rect x="10.4" y="2.5" width="2.2" height="10.5"/>
       </svg>
     </button>
+    <button id="railLinksBtn" class="rail-btn" type="button" title="Links" aria-label="Linked chats">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.1-2.1a2.6 2.6 0 0 0-3.7-3.7l-.7.7"/>
+        <path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.6 8.7a2.6 2.6 0 0 0 3.7 3.7l.7-.7"/>
+      </svg>
+    </button>
     <div class="rail-spacer" aria-hidden="true"></div>
     <div id="quotaStrip" class="quota-strip" aria-label="Remaining AI quotas" hidden></div>
     <span class="icon-btn-badge-wrap">
@@ -2867,6 +2885,10 @@ button.group-header:hover {
 
     <div id="usageView" class="usage-stage" style="display:none;" aria-label="Usage and cost analytics">
       <div id="usageInner" class="usage-inner"></div>
+    </div>
+
+    <div id="linksView" class="usage-stage" style="display:none;" aria-label="Linked chats">
+      <div id="linksInner" class="links-inner"></div>
     </div>
 
     <div id="settingsView" class="usage-stage" style="display:none;" aria-label="Settings">
@@ -3129,6 +3151,8 @@ button.group-header:hover {
     quotasAt: 0,
     usageOpen: false,
     settingsOpen: false,
+    linksOpen: false,
+    linksData: null,
     usageDays: 30,
     usageShowDailyTable: false,
     usageData: null,
@@ -3146,6 +3170,9 @@ button.group-header:hover {
     railSessionsBtn: document.getElementById('railSessionsBtn'),
     railUsageBtn: document.getElementById('railUsageBtn'),
     railSettingsBtn: document.getElementById('railSettingsBtn'),
+    railLinksBtn: document.getElementById('railLinksBtn'),
+    linksView: document.getElementById('linksView'),
+    linksInner: document.getElementById('linksInner'),
     settingsView: document.getElementById('settingsView'),
     settingsBody: document.getElementById('settingsBody'),
     settingsStatus: document.getElementById('settingsStatus'),
@@ -3857,6 +3884,7 @@ button.group-header:hover {
       state.usageOpen = false;
       el.usageView.style.display = 'none';
       hideSettingsView();
+      hideLinksView();
       renderQuotaStrip();
     }
     if (!isSameSession) {
@@ -3962,6 +3990,9 @@ button.group-header:hover {
     if (state.usageOpen) {
       await loadUsageAnalytics({ silent: true });
     }
+    if (state.linksOpen) {
+      await loadLinks({ silent: true });
+    }
   }
 
   async function loadQuotas() {
@@ -3993,7 +4024,10 @@ button.group-header:hover {
   function syncRailActive() {
     const usageActive = !!state.usageOpen;
     const settingsActive = !!state.settingsOpen;
-    const sessionsActive = !usageActive && !settingsActive;
+    const linksActive = !!state.linksOpen;
+    const sessionsActive = !usageActive && !settingsActive && !linksActive;
+    el.railLinksBtn.classList.toggle('active', linksActive);
+    el.railLinksBtn.setAttribute('aria-current', linksActive ? 'page' : 'false');
     el.railSessionsBtn.classList.toggle('active', sessionsActive);
     el.railSessionsBtn.setAttribute('aria-current', sessionsActive ? 'page' : 'false');
     el.railUsageBtn.classList.toggle('active', usageActive);
@@ -4422,7 +4456,7 @@ button.group-header:hover {
     const s = state.activeSession;
     if (!s) return;
 
-    // A silent SSE refresh must not pull the transcript header over the open Usage or Settings page
+    // A silent SSE refresh must not pull the transcript header over the open Usage, Settings or Links page
     if (!mainViewOpen()) {
       el.emptyStage.style.display = 'none';
       el.transcriptView.style.display = 'flex';
@@ -4771,6 +4805,7 @@ button.group-header:hover {
   async function openUsageView() {
     state.usageOpen = true;
     hideSettingsView();
+    hideLinksView();
     closeMobileSidebar();
     closeTransferMenu();
     el.emptyStage.style.display = 'none';
@@ -4814,7 +4849,7 @@ button.group-header:hover {
 
   /** Usage and Settings take the whole main area: background refreshes must not show the transcript or empty state. */
   function mainViewOpen() {
-    return !!(state.usageOpen || state.settingsOpen);
+    return !!(state.usageOpen || state.settingsOpen || state.linksOpen);
   }
 
   function hideSettingsView() {
@@ -4822,10 +4857,79 @@ button.group-header:hover {
     el.settingsView.style.display = 'none';
   }
 
+  function hideLinksView() {
+    state.linksOpen = false;
+    el.linksView.style.display = 'none';
+  }
+
+  async function openLinksView() {
+    state.linksOpen = true;
+    state.usageOpen = false;
+    el.usageView.style.display = 'none';
+    hideSettingsView();
+    closeMobileSidebar();
+    closeTransferMenu();
+    el.emptyStage.style.display = 'none';
+    el.transcriptView.style.display = 'none';
+    el.linksView.style.display = 'flex';
+    renderQuotaStrip();
+    await loadLinks();
+  }
+
+  function closeLinksView() {
+    hideLinksView();
+    renderQuotaStrip();
+    if (state.activeSession) {
+      el.transcriptView.style.display = 'flex';
+    } else {
+      el.emptyStage.style.display = 'flex';
+    }
+  }
+
+  async function loadLinks(opts) {
+    const silent = !!(opts && opts.silent);
+    try {
+      state.linksData = await apiFetch('/api/links');
+    } catch (err) {
+      if (!silent && err.message !== 'Unauthorized' && err.message !== 'Missing auth token') {
+        showErrorCard(el.linksInner, "Couldn't load links", 'SessionMem could not read linked chats. Check that sessionmem serve is still running.', () => loadLinks());
+      }
+      return;
+    }
+    renderLinks();
+  }
+
+  function renderLinks() {
+    const data = state.linksData;
+    if (!data) return;
+    const byId = new Map((data.sessions || []).map(s => [s.id, s]));
+    const end = (id) => {
+      const s = byId.get(id);
+      const title = s ? (s.title || 'Untitled session') : id;
+      const agent = s ? (s.toolName || s.tool) : '';
+      return '<button type="button" class="link-title" data-link-session="' + escapeHtml(id) + '">' + escapeHtml(title) + '</button>'
+        + (agent ? ' <span class="link-agent">(' + escapeHtml(agent) + ')</span>' : '');
+    };
+    const rows = (data.links || []).map(l => {
+      const kind = l.kind === 'transfer' ? 'Transfer' : 'MCP read';
+      const date = typeof l.at === 'number'
+        ? new Date(l.at * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+        : '';
+      return '<li class="link-row">' + end(l.from) + '<span class="link-arrow" aria-hidden="true">\u2192</span>' + end(l.to)
+        + '<span class="link-kind">' + kind + '</span>'
+        + (date ? '<span class="link-date">' + escapeHtml(date) + '</span>' : '') + '</li>';
+    });
+    el.linksInner.innerHTML = '<h1 class="settings-title">Linked chats</h1>'
+      + (rows.length === 0
+        ? '<p class="links-empty">No linked chats yet. Transfers and SessionMem MCP reads show up here.</p>'
+        : '<ul class="links-list">' + rows.join('') + '</ul>');
+  }
+
   async function openSettingsView() {
     state.settingsOpen = true;
     state.usageOpen = false;
     el.usageView.style.display = 'none';
+    hideLinksView();
     closeMobileSidebar();
     closeTransferMenu();
     el.emptyStage.style.display = 'none';
@@ -5673,10 +5777,16 @@ button.group-header:hover {
   el.railSessionsBtn.addEventListener('click', () => {
     if (state.usageOpen) closeUsageView();
     if (state.settingsOpen) closeSettingsView();
+    if (state.linksOpen) closeLinksView();
     if (window.matchMedia('(max-width: 860px)').matches) openMobileSidebar();
   });
   el.railUsageBtn.addEventListener('click', () => openUsageView());
   el.railSettingsBtn.addEventListener('click', () => openSettingsView());
+  el.railLinksBtn.addEventListener('click', () => openLinksView());
+  el.linksInner.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-link-session]');
+    if (btn) selectSession(btn.getAttribute('data-link-session'));
+  });
 
   el.searchKbd.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K';
   let searchTimer = null;
@@ -6043,6 +6153,10 @@ button.group-header:hover {
       }
       if (state.settingsOpen) {
         closeSettingsView();
+        return;
+      }
+      if (state.linksOpen) {
+        closeLinksView();
         return;
       }
       if (state.bulkMode) {

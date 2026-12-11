@@ -340,10 +340,16 @@ export function combinedHandoffMarkdown(sessions: readonly Session[], includeInj
   return sessions.map((s) => handoffMarkdown(s, includeInjected)).join('\n---\n\n');
 }
 
+/** Opening of the handoff prompt; links.ts matches it to find transfers. */
+export const HANDOFF_PROMPT_START = 'This continues a conversation I had in ';
+/** Line carrying the source's composite session id in the handoff prompt (links.ts). */
+export const HANDOFF_SOURCE_PREFIX = 'SessionMem source: ';
+
 /** `handoffPrompt`. */
 export function handoffPrompt(s: Session, file: string): string {
-  return `This continues a conversation I had in ${AI_TOOL_INFO[s.tool].displayName}. Read the transcript at \`${file}\`, `
-    + 'then summarize where we left off in two lines and wait for my next message.';
+  return `${HANDOFF_PROMPT_START}${AI_TOOL_INFO[s.tool].displayName}. Read the transcript at \`${file}\`, `
+    + 'then summarize where we left off in two lines and wait for my next message.'
+    + `\n${HANDOFF_SOURCE_PREFIX}${s.id}`;
 }
 
 /** `prefersClipboardDesktopTransfer`: targets that receive the Markdown by clipboard instead. */
@@ -440,6 +446,14 @@ export function windowsTransferCommand(
 
 // MARK: - Handoff files
 
+/** First 8 id characters, unsafe ones replaced by `_`: the id part of a handoff file name. */
+export function handoffIdPrefix(sessionId: string): string {
+  return Array.from(sessionId)
+    .slice(0, 8)
+    .map((c) => (/[\p{L}\p{N}_-]/u.test(c) ? c : '_'))
+    .join('');
+}
+
 /**
  * `writeHandoffFile`: writes `<tool>-<first 8 id chars>-<unix seconds>.md` into `directory`
  * and returns its path.
@@ -451,11 +465,7 @@ export function writeHandoffFile(s: Session, directory: string, includeInjected 
   }
   mkdirSync(directory, { recursive: true });
   const stamp = Math.floor(Date.now() / 1000);
-  const safePrefix = Array.from(s.sessionId)
-    .slice(0, 8)
-    .map((c) => (/[\p{L}\p{N}_-]/u.test(c) ? c : '_'))
-    .join('');
-  const file = join(directory, `${s.tool}-${safePrefix}-${stamp}.md`);
+  const file = join(directory, `${s.tool}-${handoffIdPrefix(s.sessionId)}-${stamp}.md`);
   writeFileSync(file, handoffMarkdown(s, includeInjected));
   return file;
 }

@@ -22,6 +22,21 @@ import {
 
 const claudeSessionCache = new FileMemoCache<Session>();
 
+/** The SessionMem MCP tool that reads one session; its `session_id` argument links the two chats. */
+const SESSIONMEM_READ_TOOL = 'mcp__sessionmem__sessions_read';
+
+/** `session_id` arguments of the SessionMem `sessions_read` tool_use blocks in an assistant turn. */
+function sessionsReadRefs(content: unknown): string[] {
+  if (!Array.isArray(content)) return [];
+  const refs: string[] = [];
+  for (const part of content) {
+    if (!isObject(part) || part.type !== 'tool_use' || part.name !== SESSIONMEM_READ_TOOL) continue;
+    const id = isObject(part.input) ? part.input.session_id : undefined;
+    if (typeof id === 'string' && id !== '') refs.push(id);
+  }
+  return refs;
+}
+
 /** Detects claude-mem background observer sessions (never user conversations). */
 export function isClaudeMemObserverPath(pathOrCwd: string): boolean {
   if (pathOrCwd === '') return false;
@@ -59,6 +74,7 @@ function decodeClaudeLine(raw: string): ClaudeLine | null {
 
 export function parseClaudeSession(path: string): Session {
   const msgs: Message[] = [];
+  const readRefs: string[] = [];
   let cwd = '';
   let customTitle: string | undefined;
   let aiTitle: string | undefined;
@@ -89,6 +105,7 @@ export function parseClaudeSession(path: string): Session {
     if (d.type === 'user') {
       appendUserMessages(contentRawParts(d.content), msgs);
     } else {
+      readRefs.push(...sessionsReadRefs(d.content));
       const text = contentRawParts(d.content).join('\n');
       if (text !== '') msgs.push({ id: msgs.length, role: 'assistant', text, isInjected: false });
     }
@@ -103,6 +120,7 @@ export function parseClaudeSession(path: string): Session {
     messages: msgs,
     modified: modificationDate(path),
     nativeTitle: customTitle ?? aiTitle ?? summary ?? null,
+    readRefs,
   });
 }
 

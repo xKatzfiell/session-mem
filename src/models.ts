@@ -150,6 +150,8 @@ export interface Session {
   visibleMessageCount: number;
   injectedMessageCount: number;
   isOpenBotManaged: boolean;
+  /** `session_id` arguments of SessionMem `sessions_read` calls made inside this session (links view). */
+  readRefs?: string[];
 }
 
 /** `Session.canDelete`: only files that belong to one session; shared DBs are hide-only. */

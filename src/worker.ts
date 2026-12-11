@@ -33,6 +33,7 @@ import { isObject, stringifySorted } from './session-helpers.ts';
 import { redact } from './redact.ts';
 import { indexRanks, searchKey, type SessionSearch } from './search-index.ts';
 import { validateSettingsPatch, type Settings } from './settings.ts';
+import { sessionLinks } from './links.ts';
 
 // MARK: - Dependencies (injected; implemented by the readers, titles, actions and quota modules)
 
@@ -742,6 +743,8 @@ export class WorkerServer {
         return method === 'GET' ? this.handleQuotas() : METHOD_NOT_ALLOWED();
       case '/api/usage':
         return method === 'GET' ? this.handleUsage(request) : METHOD_NOT_ALLOWED();
+      case '/api/links':
+        return method === 'GET' ? this.handleLinks() : METHOD_NOT_ALLOWED();
       case '/api/settings':
         if (method === 'GET') return this.handleGetSettings();
         return method === 'PUT' ? this.handlePutSettings(request) : METHOD_NOT_ALLOWED();
@@ -1268,6 +1271,25 @@ export class WorkerServer {
       ? 'No hidden sessions were restored'
       : `Restored ${restored} hidden session${restored === 1 ? '' : 's'}`;
     return jsonResponse(200, 'OK', { ok: true, restored, message });
+  }
+
+  /** Chats connected by a transfer or a SessionMem read. Built from the same visible list as /api/sessions. */
+  private async handleLinks(): Promise<WorkerResponse> {
+    const { sessions, titles } = await this.loadSnapshot();
+    const links = sessionLinks(sessions);
+    const byId = new Map(sessions.map((s) => [s.id, s] as const));
+    const linked = new Set(links.flatMap((l) => [l.from, l.to]));
+    const items = [...linked].flatMap((id) => {
+      const s = byId.get(id);
+      return s === undefined ? [] : [{
+        id: s.id,
+        title: titles.displayTitle(s),
+        tool: s.tool,
+        toolName: toolName(s.tool),
+        updatedAt: epochSeconds(s.modified),
+      }];
+    });
+    return jsonResponse(200, 'OK', { links, sessions: items });
   }
 
   /** Settings plus the agents to list: installed, has sessions, or already disabled (so it can be turned back on). */

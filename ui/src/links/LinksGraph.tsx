@@ -420,31 +420,33 @@ export function LinksGraph({ data }: { data: LinksResponse }) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute right-3 bottom-14 flex flex-col gap-1 rounded-md border border-hairline bg-surface px-3 py-2 text-12 text-secondary">
-        <span className="flex items-center gap-2">
-          <svg width="28" height="8" aria-hidden="true">
-            <line x1="0" y1="4" x2="28" y2="4" strokeWidth="1.75" className="stroke-accent" />
-          </svg>
-          Transfer: continued in
-        </span>
-        <span className="flex items-center gap-2">
-          <svg width="28" height="8" aria-hidden="true">
-            <line x1="0" y1="4" x2="28" y2="4" strokeWidth="1.5" strokeDasharray="5 4" className="stroke-tertiary" />
-          </svg>
-          MCP read: queried
-        </span>
-      </div>
-
-      <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-md border border-hairline bg-surface p-1">
-        <Button variant="ghost" size="sm" aria-label="Zoom out" onClick={() => zoomButton(1 / 1.25)}>
-          −
-        </Button>
-        <Button variant="ghost" size="sm" aria-label="Zoom in" onClick={() => zoomButton(1.25)}>
-          +
-        </Button>
-        <Button variant="ghost" size="sm" aria-label="Fit graph to view" onClick={fit}>
-          Fit
-        </Button>
+      {/* Zoom controls on top, the legend under them, both in the bottom-right corner. */}
+      <div className="absolute right-3 bottom-3 flex flex-col items-end gap-2">
+        <div className="flex items-center gap-1 rounded-md border border-hairline bg-surface p-1">
+          <Button variant="ghost" size="sm" aria-label="Zoom out" onClick={() => zoomButton(1 / 1.25)}>
+            −
+          </Button>
+          <Button variant="ghost" size="sm" aria-label="Zoom in" onClick={() => zoomButton(1.25)}>
+            +
+          </Button>
+          <Button variant="ghost" size="sm" aria-label="Fit graph to view" onClick={fit}>
+            Fit
+          </Button>
+        </div>
+        <div className="pointer-events-none flex flex-col gap-1 rounded-md border border-hairline bg-surface px-3 py-2 text-12 text-secondary">
+          <span className="flex items-center gap-2">
+            <svg width="28" height="8" aria-hidden="true">
+              <line x1="0" y1="4" x2="28" y2="4" strokeWidth="1.75" className="stroke-accent" />
+            </svg>
+            Transfer: continued in
+          </span>
+          <span className="flex items-center gap-2">
+            <svg width="28" height="8" aria-hidden="true">
+              <line x1="0" y1="4" x2="28" y2="4" strokeWidth="1.5" strokeDasharray="5 4" className="stroke-tertiary" />
+            </svg>
+            MCP read: queried
+          </span>
+        </div>
       </div>
 
       {openIndex !== null && model.nodes[openIndex] && (

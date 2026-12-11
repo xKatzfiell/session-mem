@@ -38,7 +38,7 @@ interface SessionRowProps {
   onDelete: () => void;
 }
 
-const ACTION_WIDTH = 72; // px, one revealed button (w-18)
+const LABEL_MIN = 44; // px a button needs to show its word under the icon
 const SNAP = 0.4; // fraction of the actions' width a release must pass to open
 const FLICK = 0.5; // px per ms
 const SLOP = 6; // px a pointer must move before it claims a horizontal or vertical gesture
@@ -60,11 +60,12 @@ function highlight(text: string, query: string | undefined): ReactNode {
 }
 
 
-/** The on-screen x of an element, so a new gesture starts from wherever an animation has got to. */
+/** The row's current offset (shrunk by its right margin, or nudged right by a transform), so a new gesture starts mid-animation. */
 function readX(el: HTMLElement | null): number {
   if (!el) return 0;
-  const transform = getComputedStyle(el).transform;
-  return transform && transform !== 'none' ? new DOMMatrix(transform).m41 : 0;
+  const style = getComputedStyle(el);
+  const nudge = style.transform && style.transform !== 'none' ? new DOMMatrix(style.transform).m41 : 0;
+  return nudge - (parseFloat(style.marginRight) || 0);
 }
 
 interface Drag {
@@ -112,7 +113,16 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
       ? [{ id: 'delete', label: 'Move to Trash', short: 'Trash', tone: 'bg-danger text-canvas', icon: <TrashGlyph />, run: onDelete }]
       : []),
   ];
-  const width = actions.length * ACTION_WIDTH;
+  // The buttons take half the row whatever the sidebar's width, so the title stays readable while they are open.
+  const [rowWidth, setRowWidth] = useState(0);
+  useEffect(() => {
+    if (!row) return;
+    const observer = new ResizeObserver(([entry]) => setRowWidth(entry!.contentRect.width));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [row]);
+  const width = Math.round((rowWidth || 288) / 2);
+  const showLabels = width / actions.length >= LABEL_MIN;
   const x = dragX ?? (swipeOpen ? -width : 0);
 
   // Ends a gesture: it opens on a fast flick left, closes on a flick right, otherwise by how far it got.
@@ -228,7 +238,7 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
       >
         {!bulk && (
           // Hidden while the row is closed: on a narrow sidebar the buttons are wider than the row and would peek out.
-          <div inert={!swipeOpen} className={`absolute inset-y-0 right-0 flex overflow-hidden rounded-md ${x === 0 ? 'invisible' : ''}`}>
+          <div inert={!swipeOpen} style={{ width }} className={`absolute inset-y-0 right-0 flex overflow-hidden rounded-md ${x === 0 ? 'invisible' : ''}`}>
             {actions.map((action) => (
               <button
                 key={action.id}
@@ -238,18 +248,19 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
                   onSwipeChange(false);
                   action.run();
                 }}
-                className={`flex w-18 cursor-pointer flex-col items-center justify-center gap-1 text-11 font-medium ${action.tone}`}
+                className={`flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-11 font-medium ${action.tone}`}
               >
                 {action.icon}
-                {action.short}
+                {showLabels && <span className="max-w-full truncate px-0.5">{action.short}</span>}
               </button>
             ))}
           </div>
         )}
         <div
           ref={setContent}
-          style={{ transform: `translate3d(${x}px, 0, 0)` }}
-          className={`group relative flex min-w-0 flex-1 bg-surface ${dragX === null ? 'transition-transform duration-base ease-openbot motion-reduce:transition-none' : ''}`}
+          // Opening narrows the row instead of sliding it, so the title keeps its start and only its end is truncated.
+          style={{ marginRight: Math.max(0, -x), transform: x > 0 ? `translate3d(${x}px, 0, 0)` : undefined }}
+          className={`group relative flex min-w-0 flex-1 bg-surface ${dragX === null ? 'transition-[margin,transform] duration-base ease-openbot motion-reduce:transition-none' : ''}`}
         >
           <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-md ${rowClass}`} />
           <button

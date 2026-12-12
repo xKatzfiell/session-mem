@@ -9,6 +9,8 @@ import { Markdown } from './markdown';
 const WINDOW = 200;
 const NEAR_BOTTOM_PX = 140;
 const JUMP_MIN_MESSAGES = 6;
+/** Scroll position per session for this tab, so a reload opens the chat where the reader left it. */
+const SCROLL_KEY = 'sessionmem.scroll:';
 
 /** The current find match: index into `messages`, and the occurrence inside that message. */
 export interface ActiveMatch {
@@ -17,6 +19,8 @@ export interface ActiveMatch {
 }
 
 interface MessageListProps {
+  /** Composite session id, keys the saved scroll position. */
+  id: string;
   tool: string;
   toolName: string;
   /** Already filtered for the system-text toggle. */
@@ -26,9 +30,10 @@ interface MessageListProps {
   active: ActiveMatch | null;
 }
 
-export function MessageList({ tool, toolName, messages, query, active }: MessageListProps) {
+export function MessageList({ id, tool, toolName, messages, query, active }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(false);
+  const restored = useRef(false);
   const [shown, setShown] = useState(WINDOW);
   const [jumpVisible, setJumpVisible] = useState(false);
 
@@ -39,7 +44,17 @@ export function MessageList({ tool, toolName, messages, query, active }: Message
   // Live updates: follow the newest message only when the reader is already at the bottom.
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (!restored.current) {
+      restored.current = true;
+      // shortcut: restores within the newest WINDOW messages only; older ones need "load earlier" again.
+      const saved = Number(sessionStorage.getItem(SCROLL_KEY + id));
+      if (saved > 0) {
+        el.scrollTop = saved;
+        return;
+      }
+    }
+    if (pinned.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   const activeKey = active ? `${active.at}:${active.occ}` : '';
@@ -50,6 +65,7 @@ export function MessageList({ tool, toolName, messages, query, active }: Message
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    sessionStorage.setItem(SCROLL_KEY + id, String(Math.round(el.scrollTop)));
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
     pinned.current = gap < NEAR_BOTTOM_PX;
     setJumpVisible(gap > NEAR_BOTTOM_PX && messages.length > JUMP_MIN_MESSAGES);

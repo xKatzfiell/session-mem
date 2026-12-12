@@ -315,7 +315,7 @@ function SessionDetail({ id, onMenu }: { id: string; onMenu?: () => void }) {
         </div>
       )}
 
-      <MessageList key={s.id} tool={s.tool} toolName={s.toolName || s.tool} messages={visible} query={q} active={active} />
+      <MessageList key={s.id} id={s.id} tool={s.tool} toolName={s.toolName || s.tool} messages={visible} query={q} active={active} />
 
       {confirming && (
         <ConfirmDialog

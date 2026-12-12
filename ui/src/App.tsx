@@ -60,7 +60,7 @@ function Shell() {
       {(compact || (!sidebarHidden && view !== 'settings')) && <SessionSidebar />}
       {!compact && !sidebarHidden && view !== 'settings' && <SidebarResizer width={sidebarWidth} onWidth={setSidebarWidth} />}
       {compact && drawerOpen && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[80] bg-black/50" />}
-      <main className="flex min-w-0 flex-1 flex-col bg-canvas">
+      <main key={view} className="flex min-w-0 flex-1 animate-enter flex-col bg-canvas">
         <Body />
       </main>
     </div>

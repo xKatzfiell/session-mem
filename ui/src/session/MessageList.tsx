@@ -66,7 +66,7 @@ export function MessageList({ tool, toolName, messages, query, active }: Message
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-6 px-6 py-6">
+        <div className="flex animate-enter flex-col gap-6 px-6 py-6">
           {first > 0 && (
             <div className="flex justify-center">
               <Button variant="ghost" size="sm" onClick={() => setShown(messages.length - first + WINDOW)}>

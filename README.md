@@ -143,6 +143,7 @@ Detailed, sourced comparison with claude-mem, including when claude-mem is the b
 - **Usage and quota**: per-session token, cost and duration figures, and quota rings for Claude Code's 5-hour and 7-day windows. Quota data comes from Claude Code's status line JSON, cached locally.
 - **Pin, hide and delete** sessions: swipe a row left (touch or trackpad), right-click it, or press Shift+F10. Delete moves files to the Trash after a confirmation; sessions that share a database can only be hidden.
 - **Updated chats** get a blue dot until you open them again.
+- **One-click updates**: when a newer version is on npm, a notice and an Update button (also in Settings → About) install it after checking the registry's SHA-512 checksum, then the UI reloads on the new version.
 - **Secret redaction** on every output boundary (MCP results, worker JSON and handoff files). `<private>...</private>` blocks, PEM private keys, common token shapes and `key=value` pairs with secret-like names are masked.
 - **Opt-in SessionStart hook** for Claude Code (`sessionmem install --context-hook`) that adds recent sessions from the current folder, capped at 8 sessions and 1,500 characters.
 
@@ -197,7 +198,7 @@ Commands:
 
 ## Privacy and security
 
-- **Local only.** SessionMem's source makes no outbound network requests (no HTTP client code reaches a remote host). The worker binds to `127.0.0.1`, its own health check talks to that loopback address only, and the quota and usage readers work from local files.
+- **Local only.** The only outbound request is the update check: at most once a day, while the web UI is open, the worker asks `registry.npmjs.org` for the latest SessionMem version (turn it off in Settings → About). Nothing about your sessions is sent. The worker binds to `127.0.0.1`, its own health check talks to that loopback address only, and the quota and usage readers work from local files.
 - **Token and host checks.** Every `/api/*` route needs a per-install Bearer token (stored with mode `0600`). The worker checks `Host` and `Origin`, and API calls take a session id, never a path or command from the client.
 - **Strict CSP.** Scripts and styles are same-origin only, with no inline code anywhere.
 - **Read-only sources.** External databases (OpenBot, Antigravity, OpenCode, Ollama) are opened read-only. When no `-wal`, `-shm` or `-journal` sidecar exists they are opened immutable, so SessionMem does not create sidecar files next to them.

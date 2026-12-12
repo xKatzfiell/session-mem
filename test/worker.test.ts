@@ -1557,7 +1557,7 @@ test('notes API: auth, add with validation, edit, delete, and 404 for unknown id
     assert.equal((await send(h.port, { method: 'POST', path: '/api/notes', headers: json, body: '{"text":"x","rm":"-rf"}' })).status, 200, 'unknown keys are ignored, not executed');
     const added = await send(h.port, { method: 'POST', path: '/api/notes', headers: json, body: '{"text":"Use pnpm","project":"app"}' });
     assert.equal(added.status, 200);
-    const id = added.json().note.id as string;
+    const id = (added.json() as { note: { id: string } }).note.id;
     assert.equal((await send(h.port, { method: 'PUT', path: `/api/notes/${id}`, headers: json, body: '{"text":"Use pnpm 9"}' })).status, 200);
     assert.equal((await send(h.port, { method: 'PUT', path: '/api/notes/nope', headers: json, body: '{"text":"x"}' })).status, 404);
     const list = await send(h.port, { path: '/api/notes', headers: auth });

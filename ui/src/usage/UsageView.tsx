@@ -197,7 +197,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 /** Estimated tokens (chars / 4) the MCP tools sent to agents, against the transcript text those answers covered. */
 function McpSavings() {
   const stats = useMcpStats().data;
-  if (!stats || stats.calls === 0) return null;
+  if (!stats) return null;
   const tokens = (chars: number) => formatTokens(Math.round(chars / 4));
   const saved = stats.coveredChars > 0 ? Math.max(0, 1 - stats.sentChars / stats.coveredChars) * 100 : 0;
   return (
@@ -207,12 +207,18 @@ function McpSavings() {
         What agents received from SessionMem, compared with reading the full transcripts of the same sessions. Tokens are estimated as characters ÷ 4
         {stats.since ? `, since ${new Date(stats.since).toLocaleDateString()}` : ''}.
       </p>
+      {stats.calls === 0 ? (
+        <p className="m-0 rounded-md border border-hairline bg-surface p-4 text-13 text-secondary">
+          No MCP calls recorded yet. Restart your agents so they load this version, then ask one about a past session.
+        </p>
+      ) : (
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="MCP calls" value={stats.calls.toLocaleString()} />
         <Tile label="Sent to agents" value={`≈${tokens(stats.sentChars)}`} />
         <Tile label="Transcripts covered" value={`≈${tokens(stats.coveredChars)}`} />
         <Tile label="Saved" value={`${saved.toFixed(1)}%`} />
       </dl>
+      )}
     </section>
   );
 }

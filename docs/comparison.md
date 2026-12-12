@@ -44,7 +44,7 @@ Claims about SessionMem come from this repository. The code file is named in eac
 | Telemetry | None. No outbound requests in the source (`src/`) | On by default, PostHog, opt-out with `npx claude-mem telemetry disable` or `DO_NOT_TRACK` | claude-mem: telemetry, intro and "What is collected" |
 | Cloud | None | Optional Cloud Sync, optional sign-in, optional paid observer | claude-mem: README "Quick Start" and "Cloud Sync" link |
 | License | MIT (`LICENSE`) | Apache-2.0 | claude-mem: `LICENSE`, `package` `license` |
-| Maturity | `2.0.0-alpha.5`, on npm as `@katzfiell/session-mem` | `17.3.5`, published to npm, documentation site | package and README |
+| Maturity | `2.0.0-alpha.6`, on npm as `@katzfiell/session-mem` | `17.3.5`, published to npm, documentation site | package and README |
 
 ## Scope: which agents
 
@@ -133,7 +133,7 @@ The claude-mem UI is organized around memory and rules. The SessionMem UI is org
 ## Maturity and project
 
 - **claude-mem** is at version 17.3.5 (package), is Apache-2.0 (LICENSE), has a documentation site, Discord and a published npm package. The README also shows star-history images, but the fetched files contain no star count, so no number is given here.
-- **SessionMem** is `2.0.0-alpha.5`, MIT licensed, on npm as `@katzfiell/session-mem`.
+- **SessionMem** is `2.0.0-alpha.6`, MIT licensed, on npm as `@katzfiell/session-mem`.
 
 ## When claude-mem is the better choice
 

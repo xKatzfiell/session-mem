@@ -130,13 +130,15 @@
     }
   }
 
-  /* The unread dot of a chat updated in the last minute: its blue neon glow breathes softly; the dot itself stays solid. */
-  --animate-neon: neon 2.4s ease-in-out infinite alternate;
+  /* Unread dots: blue neon glow that blinks gently (never fully off). */
+  --animate-neon: neon 1.6s ease-in-out infinite alternate;
   @keyframes neon {
     from {
-      box-shadow: 0 0 4px 1px var(--color-unread), 0 0 12px 3px color-mix(in srgb, var(--color-unread) 55%, transparent);
+      opacity: 1;
+      box-shadow: 0 0 4px 1px var(--color-unread), 0 0 14px 4px color-mix(in srgb, var(--color-unread) 60%, transparent);
     }
     to {
+      opacity: 0.7;
       box-shadow: 0 0 2px 0 var(--color-unread), 0 0 6px 1px color-mix(in srgb, var(--color-unread) 25%, transparent);
     }
   }

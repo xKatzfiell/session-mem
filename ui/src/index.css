@@ -134,11 +134,11 @@
   --animate-neon: neon 1.6s ease-in-out infinite alternate;
   @keyframes neon {
     from {
-      box-shadow: 0 0 3px 1px var(--color-unread), 0 0 8px 2px color-mix(in srgb, var(--color-unread) 45%, transparent);
+      box-shadow: 0 0 2px 0 var(--color-unread), 0 0 4px 1px color-mix(in srgb, var(--color-unread) 40%, transparent);
     }
     to {
       background-color: color-mix(in srgb, var(--color-unread) 65%, white);
-      box-shadow: 0 0 4px 1px var(--color-unread), 0 0 16px 5px color-mix(in srgb, var(--color-unread) 75%, transparent);
+      box-shadow: 0 0 3px 0 var(--color-unread), 0 0 7px 1px color-mix(in srgb, var(--color-unread) 60%, transparent);
     }
   }
 

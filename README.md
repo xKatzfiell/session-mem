@@ -143,19 +143,22 @@ Detailed, sourced comparison with claude-mem, including when claude-mem is the b
 - **Usage and quota**: per-session token, cost and duration figures, and quota rings for Claude Code's 5-hour and 7-day windows. Quota data comes from Claude Code's status line JSON, cached locally.
 - **Pin, hide and delete** sessions: swipe a row left (touch or trackpad), right-click it, or press Shift+F10. Delete moves files to the Trash after a confirmation; sessions that share a database can only be hidden.
 - **Updated chats** get a blue dot until you open them again.
+- **Notes**: save decisions agents should remember ("use pnpm in this repo") from the Notes view or through the `notes` MCP tool. Notes for the current folder lead the opt-in SessionStart context. Secrets are redacted before a note is stored; notes can expire.
+- **MCP token savings** in Usage: what agents received from SessionMem compared with the full transcripts those answers covered (estimated as characters ÷ 4).
 - **One-click updates**: when a newer version is on npm, a notice and an Update button (also in Settings → About) install it after checking the registry's SHA-512 checksum, then the UI reloads on the new version.
 - **Secret redaction** on every output boundary (MCP results, worker JSON and handoff files). `<private>...</private>` blocks, PEM private keys, common token shapes and `key=value` pairs with secret-like names are masked.
 - **Opt-in SessionStart hook** for Claude Code (`sessionmem install --context-hook`) that adds recent sessions from the current folder, capped at 8 sessions and 1,500 characters.
 
 ## MCP tools
 
-`sessionmem mcp` runs a read-only MCP stdio server with three tools. The server sends short usage instructions (about 420 characters) to the agent on connect.
+`sessionmem mcp` runs an MCP stdio server with four tools. The three `sessions_*` tools are read-only; `notes` writes only SessionMem's own `notes.json`. The server sends short usage instructions (about 550 characters) to the agent on connect.
 
 | Tool | What it does | Main parameters |
 |------|--------------|-----------------|
 | `sessions_list` | Recent sessions, newest first | `tool`, `project`, `since`, `until`, `pinned_only`, `limit` (max 50), `preview_messages` (max 6), `preview_max_chars` |
 | `sessions_search` | Full-text search over titles, paths and transcripts | `query` (required), `tool`, `project`, `since`, `until`, `limit` (max 25), `context_messages` (max 2), `context_max_chars` |
 | `sessions_read` | Reads one session when previews are not enough | `session_id` (required; composite id, raw id or 6+ character prefix), `mode` (`outline`), `around_message`, `offset`, `limit`, `max_chars` (max 48,000), `per_message_max_chars`, `include_injected`, `include_tools` (`errors` or `summary`) |
+| `notes` | Saved notes and decisions: list (default), add, edit, delete | `action`, `text`, `id`, `project` (folder path or name), `query`, `expires_days` |
 
 `since` and `until` take ISO dates in local time and filter on the session's modified time. The intended flow is: list or search, then read only what is needed.
 
@@ -211,9 +214,9 @@ Numbers below are measured from this build with `sessionmem mcp` (`tools/list` a
 
 | Item | Size |
 |------|------|
-| Server instructions sent on connect | 423 characters |
-| Tool schemas (3 tools, JSON) | 2,120 characters |
-| `sessions_list` / `sessions_search` / `sessions_read` schema | 608 / 586 / 922 characters |
+| Server instructions sent on connect | 545 characters |
+| Tool schemas (4 tools, JSON) | 2,485 characters |
+| `sessions_list` / `sessions_search` / `sessions_read` / `notes` schema | 608 / 586 / 922 / 364 characters |
 | Opt-in SessionStart context block | capped at 1,500 characters |
 | Largest single read | 48,000 characters (hard cap, `sessions_read max_chars`) |
 

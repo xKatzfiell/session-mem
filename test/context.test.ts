@@ -204,3 +204,14 @@ test('end to end: the CLI reads a temp HOME, prints the hook JSON, and survives 
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('saved notes for the folder come first, by path or folder name, and still print with no sessions', () => {
+  const note = (id: string, text: string, project: string | null) => ({ id, text, project, createdAt: '', updatedAt: '', expiresAt: null });
+  const notes = [note('n1', 'Use pnpm here', 'app'), note('n2', 'Other repo rule', '/work/other'), note('n3', 'Global rule', null)];
+  const withSessions = outputLines(sessionStartContext(payload(), { ...deps([session({ id: 'a', cwd: '/work/app', minutesAgo: 3 })]), notes: () => notes }));
+  assert.deepEqual(withSessions.slice(0, 3), ['Saved notes for this project:', '- Use pnpm here', '- Global rule']);
+  assert.ok(withSessions.includes('SessionMem: recent sessions from all agents in this folder (newest first):'));
+  assert.equal(withSessions.filter((l) => l.startsWith('- ')).length, 3);
+  const onlyNotes = outputLines(sessionStartContext(payload(), { ...deps([]), notes: () => notes }));
+  assert.deepEqual(onlyNotes, ['Saved notes for this project:', '- Use pnpm here', '- Global rule']);
+});

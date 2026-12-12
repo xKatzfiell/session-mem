@@ -2,6 +2,7 @@
 // that return a MutationResult. Each route is listed in src/worker.ts route().
 import { mutate, type MutationResult } from './client';
 import type {
+  Note,
   AITool,
   DeleteResponseDTO,
   HideResponseDTO,
@@ -44,6 +45,8 @@ export const readPaths = {
   links: () => '/api/links',
   settings: () => '/api/settings',
   update: () => '/api/update',
+  mcpStats: () => '/api/mcp-stats',
+  notes: () => '/api/notes',
 } as const;
 
 // Writes. Session IDs only: the worker never accepts a path or command from the client.
@@ -77,6 +80,19 @@ export function unhideSessions(body: UnhideRequestDTO): Promise<MutationResult<U
 /** POST /api/pin: pins or unpins sessions. */
 export function setPinned(ids: string[], pinned: boolean): Promise<MutationResult<PinResponse>> {
   return mutate('/api/pin', { method: 'POST', body: { sessions: ids, pinned } });
+}
+
+/** POST /api/notes: text, optional project (folder path or name, a label only) and expiresDays. */
+export function createNote(input: { text: string; project?: string | null; expiresDays?: number | null }): Promise<MutationResult<{ ok: boolean; note: Note }>> {
+  return mutate('/api/notes', { method: 'POST', body: input });
+}
+
+export function editNote(id: string, text: string): Promise<MutationResult<{ ok: boolean; note: Note }>> {
+  return mutate(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', body: { text } });
+}
+
+export function deleteNote(id: string): Promise<MutationResult<{ ok: boolean }>> {
+  return mutate(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** POST /api/update: installs the registry's latest release (no input), then the worker restarts itself. */

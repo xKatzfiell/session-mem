@@ -108,7 +108,7 @@ test('mcpServerProtocolSearchReadAndBudget: initialize, tools/list, pinned list,
     assert.equal(await server.handleRawLine('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);
 
     const list = await rpc(server, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
-    assert.deepEqual((list?.result?.tools as Array<{ name: string }>).map((t) => t.name), ['sessions_list', 'sessions_search', 'sessions_read']);
+    assert.deepEqual((list?.result?.tools as Array<{ name: string }>).map((t) => t.name), ['sessions_list', 'sessions_search', 'sessions_read', 'notes']);
 
     const pinned = await toolText(server, 'sessions_list', { project: 'SessionMem', pinned_only: true });
     assert.match(pinned, /SQLite WAL Fix \[pinned\]/);

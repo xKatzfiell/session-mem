@@ -3,7 +3,9 @@ import { ApiError, errorText, request, type MutationResult } from './client';
 import { getLiveStatus, subscribeLiveStatus, subscribeSessionsChanged, type LiveStatus } from './events';
 import { readPaths } from './endpoints';
 import type {
+  Note,
   UpdateStatus,
+  McpStats,
   AITool,
   HealthDTO,
   HiddenSessionsResponseDTO,
@@ -129,6 +131,16 @@ export function useSettings(): Resource<SettingsResponse> {
 /** GET /api/update: the worker asks npm at most once a day, and never while updates are switched off. */
 export function useUpdateStatus(): Resource<UpdateStatus> {
   return useResource<UpdateStatus>(readPaths.update(), { live: false });
+}
+
+/** GET /api/notes: every unexpired note, newest change first. Live: an agent's MCP add shows up without a reload. */
+export function useNotes(): Resource<{ notes: Note[] }> {
+  return useResource<{ notes: Note[] }>(readPaths.notes());
+}
+
+/** GET /api/mcp-stats: what the MCP tools sent versus the transcript text they covered. */
+export function useMcpStats(): Resource<McpStats | null> {
+  return useResource<McpStats | null>(readPaths.mcpStats());
 }
 
 export function useHealth(): Resource<HealthDTO> {

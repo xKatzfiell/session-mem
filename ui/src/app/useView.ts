@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 // Hash routing (#/usage): no router library, survives reload, and works with the worker's static serving.
-export const VIEW_IDS = ['sessions', 'usage', 'settings', 'links'] as const;
+export const VIEW_IDS = ['sessions', 'usage', 'settings', 'links', 'notes'] as const;
 export type View = (typeof VIEW_IDS)[number];
 
 /** Only the first segment picks the view: `#/settings/privacy` is the settings view (its section is read in settings/). */

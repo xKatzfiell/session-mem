@@ -102,7 +102,7 @@ const claudeSession = sess('sess-abcdef1234', [
   msg(4, 'assistant', 'Added closed and live WAL tests and verified 20/20 pass.'),
 ], { cwd: '/Users/dev/SessionMem', modified: new Date('2026-12-10T10:00:00Z') });
 
-test('protocol: initialize negotiates the version, notifications get no reply, tools/list has the 3 tools', async () => {
+test('protocol: initialize negotiates the version, notifications get no reply, tools/list has the 4 tools', async () => {
   const { server } = makeServer({ sessions: [] });
   const init = JSON.parse((await server.handleRawLine(
     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"t","version":"1"}}}',
@@ -121,7 +121,7 @@ test('protocol: initialize negotiates the version, notifications get no reply, t
 
   const list = JSON.parse((await server.handleRawLine('{"jsonrpc":"2.0","id":3,"method":"tools/list"}'))!);
   assert.deepEqual(list.result.tools.map((t: { name: string }) => t.name), [
-    'sessions_list', 'sessions_search', 'sessions_read',
+    'sessions_list', 'sessions_search', 'sessions_read', 'notes',
   ]);
   const read = list.result.tools.find((t: { name: string }) => t.name === 'sessions_read');
   assert.deepEqual(read.inputSchema.required, ['session_id']);
@@ -528,7 +528,7 @@ test('since/until: no filter args keeps the old behaviour; tools/list schema sta
   const { server } = makeServer({ sessions: timeFixture() });
   assert.equal((await listedIds(server, {})).length, 4);
   const list = JSON.parse((await server.handleRawLine('{"jsonrpc":"2.0","id":9,"method":"tools/list"}'))!);
-  assert.ok(JSON.stringify(list.result.tools).length < 2150);
+  assert.ok(JSON.stringify(list.result.tools).length < 2500);
   assert.ok(list.result.tools[0].inputSchema.properties.since);
   assert.ok(list.result.tools[1].inputSchema.properties.until);
 });
@@ -741,4 +741,22 @@ test('sessions_search: "how did we fix the windows ci failures" ranks the CI ses
     assert.match(firstHit(text), /:ci /, `${label}: ${text}`);
     assert.ok(text.indexOf(':ci ') < text.indexOf(':mission '), `${label}: ${text}`);
   });
+});
+
+test('token stats: each call reports characters sent and the visible transcript text it covered', async () => {
+  const calls: Array<[string, number, number]> = [];
+  const server = new McpServer({
+    homeDir: HOME,
+    loadSessions: async () => [claudeSession],
+    loadTitles: async () => EMPTY_MCP_TITLES,
+    preferences: async () => ({ disabledTools: new Set(), hideOpenBotDuplicates: false, mcpPerMessageMaxChars: 6_000, mcpMaxChars: 16_000 }),
+    recordCall: (tool, sent, covered) => calls.push([tool, sent, covered]),
+  });
+  const visible = claudeSession.messages.filter((m) => !m.isInjected).reduce((n, m) => n + m.text.length, 0);
+  await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions_list', arguments: {} } }));
+  await server.handleRawLine(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'sessions_read', arguments: { session_id: 'nope' } } }));
+  assert.equal(calls.length, 1, 'errors are not counted');
+  assert.equal(calls[0]![0], 'sessions_list');
+  assert.ok(calls[0]![1] > 0);
+  assert.equal(calls[0]![2], visible);
 });

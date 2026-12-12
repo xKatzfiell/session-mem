@@ -4,7 +4,7 @@ import { useSidebar } from '../app/sidebarContext';
 import type { View } from '../app/useView';
 import { QuotaRings } from '../rail/QuotaRings';
 import { IconButton, useToast } from './ui';
-import { IconLinks, IconSettings, IconSidebar } from './icons';
+import { IconLinks, IconNotes, IconSettings, IconSidebar } from './icons';
 
 interface IconRailProps {
   view: View;
@@ -99,6 +99,9 @@ export function IconRail({ view, onView, sidebarHidden, onToggleSidebar }: IconR
       <div className="mt-2 flex flex-col items-center gap-2">
         <IconButton label="Threads" aria-current={view === 'links' ? 'page' : undefined} className={current(view === 'links')} onClick={() => onView('links')}>
           <IconLinks />
+        </IconButton>
+        <IconButton label="Notes" aria-current={view === 'notes' ? 'page' : undefined} className={current(view === 'notes')} onClick={() => onView('notes')}>
+          <IconNotes />
         </IconButton>
       </div>
       <div className="min-h-0 flex-1" aria-hidden="true" />

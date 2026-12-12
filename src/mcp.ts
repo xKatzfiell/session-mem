@@ -5,6 +5,7 @@
 // tests run on fake sessions and the CLI wires the real loaders.
 
 import { createInterface } from 'node:readline';
+import { addNote, deleteNote, editNote, notesForFolder, readNotes } from './notes.ts';
 import { AI_TOOL_INFO, AI_TOOLS, DISTANT_PAST, type AITool, type Message, type Session } from './models.ts';
 import { shortHome } from './install.ts';
 import { redact } from './redact.ts';
@@ -27,6 +28,7 @@ export const SERVER_INSTRUCTIONS = [
   '- Topic: sessions_search(query, limit=3, context_messages=1). Answer from the context if enough.',
   '- sessions_read only if still insufficient; mode="outline" for long or unclear sessions.',
   '- Time questions: use since/until.',
+  '- Saved project decisions: notes(project=<folder name>). Save a lasting decision with notes(action="add", text, project).',
 ].join('\n');
 
 // MARK: - Injected data
@@ -75,6 +77,10 @@ export interface McpDeps {
   startWorker?(): void;
   /** FTS5 index for sessions_search. Omitted or failing means the in-memory scan. */
   search?: Pick<SearchIndex, 'sync' | 'search'> & Partial<Pick<SearchIndex, 'close'>>;
+  /** notes.json path for the `notes` tool. Omitted means the tool answers that notes are unavailable. */
+  notesFile?: string;
+  /** Called after each tool call: characters sent, and the transcript characters the answer covered. */
+  recordCall?(tool: string, sentChars: number, coveredChars: number): void;
 }
 
 export interface McpServerOptions {
@@ -402,12 +408,31 @@ const tools = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'notes',
+    description: 'Saved notes/decisions. Default lists (project, query); add needs text.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { enum: ['list', 'add', 'edit', 'delete'] },
+        text: { type: 'string' },
+        id: { type: 'string' },
+        project: { type: 'string' },
+        query: { type: 'string' },
+        expires_days: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 export class McpServer {
   private readonly cache: SessionCache;
 
   private readonly deps: McpDeps;
+
+  /** Sessions the current tool call listed or read (for the token stats). */
+  private touched = new Set<Session>();
 
   constructor(deps: McpDeps, options: McpServerOptions = {}) {
     this.deps = deps;
@@ -487,6 +512,18 @@ export class McpServer {
   }
 
   private async executeTool(name: string, args: Args): Promise<Record<string, unknown>> {
+    this.touched = new Set();
+    const result = await this.dispatchTool(name, args);
+    if (this.deps.recordCall && name.startsWith('sessions_') && result.isError !== true) {
+      const sent = (result.content as Array<{ text?: string }>).reduce((n, c) => n + (c.text?.length ?? 0), 0);
+      let covered = 0;
+      for (const s of this.touched) for (const m of s.messages) if (!m.isInjected) covered += m.text.length;
+      this.deps.recordCall(name, sent, covered);
+    }
+    return result;
+  }
+
+  private async dispatchTool(name: string, args: Args): Promise<Record<string, unknown>> {
     switch (name) {
       case 'sessions_list':
         return this.runSessionsList(args);
@@ -494,8 +531,43 @@ export class McpServer {
         return this.runSessionsSearch(args);
       case 'sessions_read':
         return this.runSessionsRead(args);
+      case 'notes':
+        return this.runNotes(args);
       default:
         return toolResult(`Unknown tool: ${name}`, true);
+    }
+  }
+
+  private runNotes(args: Args): Record<string, unknown> {
+    const file = this.deps.notesFile;
+    if (!file) return toolResult('Notes are not available.', true);
+    const action = strArg(args.action) ?? 'list';
+    const id = strArg(args.id) ?? '';
+    switch (action) {
+      case 'add': {
+        const res = addNote(file, { text: strArg(args.text) ?? '', project: strArg(args.project) ?? null, expiresDays: intArg(args.expires_days) ?? null });
+        return res.ok ? toolResult(`Saved note ${res.note.id}.`) : toolResult(res.error, true);
+      }
+      case 'edit': {
+        const res = editNote(file, id, args.text);
+        return res.ok ? toolResult(`Updated note ${id}.`) : toolResult(res.error, true);
+      }
+      case 'delete':
+        return deleteNote(file, id) ? toolResult(`Deleted note ${id}.`) : toolResult(`Note not found: '${id}'`, true);
+      case 'list': {
+        const project = strArg(args.project)?.trim();
+        const query = strArg(args.query)?.trim().toLowerCase();
+        let notes = readNotes(file);
+        if (project) notes = notesForFolder(notes, project);
+        if (query) notes = notes.filter((n) => n.text.toLowerCase().includes(query));
+        if (notes.length === 0) return toolResult('No notes found.');
+        const shown = notes.slice(0, 30);
+        const lines = [`Notes: showing ${shown.length} of ${notes.length}`];
+        for (const n of shown) lines.push(`- ${n.id} | ${n.project ?? 'all projects'} | ${n.updatedAt.slice(0, 10)} | ${n.text.replace(/\s+/g, ' ')}`);
+        return toolResult(lines.join('\n'));
+      }
+      default:
+        return toolResult(`Unknown action '${action}'. Use list, add, edit or delete.`, true);
     }
   }
 
@@ -536,6 +608,7 @@ export class McpServer {
       const date = formatCompactDate(s.modified);
       const pinTag = titles.pinned.has(s.id) ? ' [pinned]' : '';
       lines.push(`- ${s.id} | ${s.tool} | ${title}${pinTag} | ${cwd} | ${date} | ${s.visibleMessageCount} msgs`);
+      this.touched.add(s);
 
       if (previewMessages > 0 && totalPreviewBudget > 120) {
         const visible = s.messages.filter((m) => !m.isInjected);
@@ -740,6 +813,7 @@ export class McpServer {
       const cwd = s.cwd ? shortCwd(s.cwd, home) : '-';
       const date = formatCompactDate(s.modified);
       lines.push(`- ${s.id} | ${s.tool} | ${hit.title} | ${cwd} | ${date} | ${s.visibleMessageCount} msgs`);
+      this.touched.add(s);
       lines.push(`  match: ${hit.snippet}${orMode ? ` [matched ${hit.matched} of ${terms.length} terms]` : ''}`);
 
       if (contextMessages > 0 && totalContextBudget > 120) {
@@ -779,6 +853,7 @@ export class McpServer {
       return toolResult(`Ambiguous session '${queryId}' matches ${resolved.ambiguous.length} sessions: ${ids}. Pass one full id.`, true);
     }
     const session = resolved.session;
+    this.touched.add(session);
     const home = this.deps.homeDir;
     const prefs = await this.deps.preferences();
 

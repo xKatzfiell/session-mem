@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useUsage, type ProviderQuota, type UsageAnalyticsSnapshot } from '../api';
+import { useMcpStats, useUsage, type ProviderQuota, type UsageAnalyticsSnapshot } from '../api';
 import { AgentIcon } from '../components/AgentIcon';
 import { Button, EmptyState, Segmented, Skeleton } from '../components/ui';
 import { useDelayedFlag } from '../app/useDelayedFlag';
@@ -179,6 +179,8 @@ export function UsageView() {
           <Tile label="Cache hit rate" value={`${data.cacheHitRatePercent.toFixed(1)}%`} />
         </dl>
       </section>
+
+      <McpSavings />
     </ViewFrame>
   );
 }
@@ -189,5 +191,28 @@ function Tile({ label, value }: { label: string; value: string }) {
       <dt className="text-12 text-secondary">{label}</dt>
       <dd className="m-0 text-20 font-semibold">{value}</dd>
     </div>
+  );
+}
+
+/** Estimated tokens (chars / 4) the MCP tools sent to agents, against the transcript text those answers covered. */
+function McpSavings() {
+  const stats = useMcpStats().data;
+  if (!stats || stats.calls === 0) return null;
+  const tokens = (chars: number) => formatTokens(Math.round(chars / 4));
+  const saved = stats.coveredChars > 0 ? Math.max(0, 1 - stats.sentChars / stats.coveredChars) * 100 : 0;
+  return (
+    <section aria-labelledby="usage-mcp" className="flex flex-col gap-3">
+      <h2 id="usage-mcp" className="text-14 font-semibold">MCP token savings</h2>
+      <p className="m-0 text-13 text-secondary">
+        What agents received from SessionMem, compared with reading the full transcripts of the same sessions. Tokens are estimated as characters ÷ 4
+        {stats.since ? `, since ${new Date(stats.since).toLocaleDateString()}` : ''}.
+      </p>
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile label="MCP calls" value={stats.calls.toLocaleString()} />
+        <Tile label="Sent to agents" value={`≈${tokens(stats.sentChars)}`} />
+        <Tile label="Transcripts covered" value={`≈${tokens(stats.coveredChars)}`} />
+        <Tile label="Saved" value={`${saved.toFixed(1)}%`} />
+      </dl>
+    </section>
   );
 }

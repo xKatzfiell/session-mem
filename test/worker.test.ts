@@ -7,6 +7,7 @@ import { request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { addNote, deleteNote, editNote, readNotes } from '../src/notes.ts';
 import { join } from 'node:path';
 import {
   AI_TOOLS,
@@ -303,7 +304,7 @@ interface Harness {
 }
 
 async function startHarness(
-  options: { roots?: string[]; debounceMs?: number; sessions?: Session[]; webDir?: string } = {},
+  options: { roots?: string[]; debounceMs?: number; sessions?: Session[]; webDir?: string; deps?: Partial<WorkerDeps> } = {},
 ): Promise<Harness> {
   const root = mkdtempSync(join(tmpdir(), 'sessionmem-worker-'));
   tmpRoots.push(root);
@@ -321,7 +322,7 @@ async function startHarness(
       watchDebounceMs: options.debounceMs ?? 20,
       heartbeatMs: 60_000,
     },
-    makeDeps(world, actions, settings),
+    { ...makeDeps(world, actions, settings), ...options.deps },
   );
   await server.start();
   return {
@@ -1539,6 +1540,30 @@ test('OpenBot-run duplicates are hidden by default and listed once hideOpenBotDu
     });
     assert.equal(off.status, 200);
     assert.deepEqual(await sessionIds(), ['claude-openbot-run', 'claude-visible-1']);
+  } finally {
+    await h.stop();
+  }
+});
+
+test('notes API: auth, add with validation, edit, delete, and 404 for unknown ids', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'sessionmem-notes-')), 'notes.json');
+  const h = await startHarness({ deps: { notes: {
+    list: () => readNotes(file), add: (input) => addNote(file, input), edit: (id, text) => editNote(file, id, text), remove: (id) => deleteNote(file, id),
+  } } });
+  try {
+    const json = { ...auth, 'Content-Type': 'application/json' };
+    assert.equal((await send(h.port, { path: '/api/notes' })).status, 401);
+    assert.equal((await send(h.port, { method: 'POST', path: '/api/notes', headers: json, body: '{"text":""}' })).status, 400);
+    assert.equal((await send(h.port, { method: 'POST', path: '/api/notes', headers: json, body: '{"text":"x","rm":"-rf"}' })).status, 200, 'unknown keys are ignored, not executed');
+    const added = await send(h.port, { method: 'POST', path: '/api/notes', headers: json, body: '{"text":"Use pnpm","project":"app"}' });
+    assert.equal(added.status, 200);
+    const id = added.json().note.id as string;
+    assert.equal((await send(h.port, { method: 'PUT', path: `/api/notes/${id}`, headers: json, body: '{"text":"Use pnpm 9"}' })).status, 200);
+    assert.equal((await send(h.port, { method: 'PUT', path: '/api/notes/nope', headers: json, body: '{"text":"x"}' })).status, 404);
+    const list = await send(h.port, { path: '/api/notes', headers: auth });
+    assert.deepEqual((list.json().notes as Array<{ text: string }>).map((n) => n.text).sort(), ['Use pnpm 9', 'x']);
+    assert.equal((await send(h.port, { method: 'DELETE', path: `/api/notes/${id}`, headers: auth })).status, 200);
+    assert.equal((await send(h.port, { method: 'DELETE', path: `/api/notes/${id}`, headers: auth })).status, 404);
   } finally {
     await h.stop();
   }

@@ -38,6 +38,8 @@ import { redact } from './redact.ts';
 import { containsTerm, fold, indexRanks, normalizeTerms, searchKey, type SessionSearch } from './search-index.ts';
 import { validateSettingsPatch, type Settings } from './settings.ts';
 import type { UpdateStatus } from './update.ts';
+import type { McpStats } from './mcp-stats.ts';
+import { validateNoteInput, type Note, type NoteInput, type NoteResult } from './notes.ts';
 import { sessionLinks } from './links.ts';
 
 // MARK: - Dependencies (injected; implemented by the readers, titles, actions and quota modules)
@@ -131,6 +133,15 @@ export interface WorkerDeps {
   };
   /** FTS5 index for search; synced by the session cache reload. Omitted means the in-memory scan. */
   search?: SessionSearch;
+  /** Saved notes (notes.json). The project field is a label only; it is never opened as a path. */
+  notes?: {
+    list(): Note[];
+    add(input: NoteInput): NoteResult;
+    edit(id: string, text: unknown): NoteResult;
+    remove(id: string): boolean;
+  };
+  /** Running totals of MCP output versus the transcript text it covered (mcp-stats.json). */
+  mcpStats?: () => McpStats;
   /** npm update check and one-click update. `restart` runs after the response is sent. */
   update?: {
     status(): Promise<UpdateStatus>;
@@ -820,6 +831,11 @@ export class WorkerServer {
         return method === 'GET' ? this.handleUsage(request) : METHOD_NOT_ALLOWED();
       case '/api/links':
         return method === 'GET' ? this.handleLinks() : METHOD_NOT_ALLOWED();
+      case '/api/notes':
+        if (method === 'GET') return jsonResponse(200, 'OK', { notes: this.deps.notes?.list() ?? [] });
+        return method === 'POST' ? this.handleAddNote(request) : METHOD_NOT_ALLOWED();
+      case '/api/mcp-stats':
+        return method === 'GET' ? jsonResponse(200, 'OK', this.deps.mcpStats?.() ?? null) : METHOD_NOT_ALLOWED();
       case '/api/update':
         if (method === 'GET') return this.handleUpdateStatus();
         return method === 'POST' ? this.handleApplyUpdate() : METHOD_NOT_ALLOWED();
@@ -828,6 +844,12 @@ export class WorkerServer {
         return method === 'PUT' ? this.handlePutSettings(request) : METHOD_NOT_ALLOWED();
       default:
         break;
+    }
+
+    if (path.startsWith('/api/notes/')) {
+      const id = safeDecode(path.slice('/api/notes/'.length));
+      if (method === 'DELETE') return this.handleDeleteNote(id);
+      return method === 'PUT' ? this.handleEditNote(request, id) : METHOD_NOT_ALLOWED();
     }
 
     if (path.startsWith('/api/sessions/')) {
@@ -1407,6 +1429,33 @@ export class WorkerServer {
   }
 
   /** Settings plus the agents to list: installed, has sessions, or already disabled (so it can be turned back on). */
+  private handleAddNote(request: ParsedRequest): WorkerResponse {
+    const notes = this.deps.notes;
+    if (!notes) return errorResponse(404, 'Not Found', 'Notes are not available');
+    const parsed = parseJSON(request.body);
+    if (!parsed.ok) return errorResponse(400, 'Bad Request', 'Invalid JSON body');
+    const checked = validateNoteInput(parsed.value);
+    if (!checked.ok) return errorResponse(400, 'Bad Request', checked.error);
+    const res = notes.add(checked.value);
+    return res.ok ? jsonResponse(200, 'OK', { ok: true, note: res.note }) : errorResponse(400, 'Bad Request', res.error);
+  }
+
+  private handleEditNote(request: ParsedRequest, id: string): WorkerResponse {
+    const notes = this.deps.notes;
+    if (!notes) return errorResponse(404, 'Not Found', 'Notes are not available');
+    const parsed = parseJSON(request.body);
+    if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return errorResponse(400, 'Bad Request', 'Invalid JSON body');
+    const res = notes.edit(id, (parsed.value as { text?: unknown }).text);
+    if (res.ok) return jsonResponse(200, 'OK', { ok: true, note: res.note });
+    return res.error.startsWith('Note not found') ? errorResponse(404, 'Not Found', res.error) : errorResponse(400, 'Bad Request', res.error);
+  }
+
+  private handleDeleteNote(id: string): WorkerResponse {
+    const notes = this.deps.notes;
+    if (!notes) return errorResponse(404, 'Not Found', 'Notes are not available');
+    return notes.remove(id) ? jsonResponse(200, 'OK', { ok: true }) : errorResponse(404, 'Not Found', 'Note not found');
+  }
+
   private async handleUpdateStatus(): Promise<WorkerResponse> {
     const update = this.deps.update;
     if (!update) return jsonResponse(200, 'OK', { current: this.config.version, latest: null, available: false, canApply: false });

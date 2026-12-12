@@ -31,6 +31,8 @@ import { SearchIndex, searchIndexPath } from './search-index.ts';
 import { extractToolActivity, formatToolActivityLine } from './activity.ts';
 import { readSettings, updateSettings } from './settings.ts';
 import { Updater } from './update.ts';
+import { readMcpStats, recordMcpCall } from './mcp-stats.ts';
+import { addNote, deleteNote, editNote, readNotes } from './notes.ts';
 import { spawn } from 'node:child_process';
 
 // MARK: - Wiring
@@ -197,6 +199,13 @@ export function workerDepsFor(ctx: PlatformContext): WorkerDeps {
       update: (patch) => updateSettings(p.settingsPath, patch),
     },
     installedTools,
+    mcpStats: () => readMcpStats(join(p.supportDir, 'mcp-stats.json')),
+    notes: {
+      list: () => readNotes(join(p.supportDir, 'notes.json')),
+      add: (input) => addNote(join(p.supportDir, 'notes.json'), input),
+      edit: (id, text) => editNote(join(p.supportDir, 'notes.json'), id, text),
+      remove: (id) => deleteNote(join(p.supportDir, 'notes.json'), id),
+    },
     terminals: {
       installed: () => installedTerminals(env),
       current: () => currentTerminal(env, readSettings(p.settingsPath).terminal),
@@ -227,6 +236,8 @@ export function mcpDepsFor(ctx: PlatformContext, options: { startWorker?: () => 
       formattedLine: formatToolActivityLine(ev),
     })),
     startWorker: options.startWorker,
+    notesFile: join(p.supportDir, 'notes.json'),
+    recordCall: (tool, sent, covered) => recordMcpCall(join(p.supportDir, 'mcp-stats.json'), tool, sent, covered),
   };
 }
 
@@ -376,7 +387,7 @@ async function serve(options: ServeOptions, wiring: CliWiring): Promise<number> 
       token,
       version: SERVER_VERSION,
       homeDir: ctx.homeDir,
-      watch: { roots: watchedRoots(loc), files: [p.titlesPath, p.claudeQuotaPath] },
+      watch: { roots: watchedRoots(loc), files: [p.titlesPath, p.claudeQuotaPath, join(p.supportDir, 'notes.json')] },
     },
     deps,
   );

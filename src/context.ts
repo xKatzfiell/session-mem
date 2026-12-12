@@ -8,6 +8,8 @@ import { currentContext, paths, sessionLocations, type PlatformContext } from '.
 import { loadAll } from './sessions.ts';
 import { readTitleFile, type TitleCacheFile } from './titles.ts';
 import { DEFAULT_SETTINGS, readSettings, type Settings } from './settings.ts';
+import { notesForFolder, readNotes, type Note } from './notes.ts';
+import { join } from 'node:path';
 
 export const CONTEXT_MAX_SESSIONS = 8;
 /** Hard cap on the whole additionalContext block. */
@@ -21,6 +23,8 @@ export interface ContextDeps {
   titleFile(): TitleCacheFile;
   /** settings.json as the hook sees it. Omitted means the defaults. */
   settings?(): Settings;
+  /** Saved notes (notes.json). Omitted means none. */
+  notes?(): Note[];
   now?: Date;
 }
 
@@ -33,7 +37,9 @@ export function claudeFolderPrefix(cwd: string): string {
 export function defaultContextDeps(ctx: PlatformContext = currentContext()): ContextDeps {
   const locations = sessionLocations(ctx);
   const titlesPath = paths(ctx).titlesPath;
+  const notesPath = join(paths(ctx).supportDir, 'notes.json');
   return {
+    notes: () => readNotes(notesPath),
     // shortcut: the Claude folder name is assumed to be the encoded cwd; a folder encoded differently is skipped. Upgrade by reading the cwd from the first JSONL record.
     // shortcut: a broad cwd such as the home folder matches most Claude folders and parses them all (~1 s here). Upgrade by parsing newest files first and stopping after 8 matches.
     loadSessions: (cwd) => {
@@ -106,22 +112,38 @@ export function sessionStartContext(stdin: string, injected?: ContextDeps): stri
       .filter((s) => !(s.tool === 'claude' && s.sessionId === sessionId))
       .sort((a, b) => b.modified.getTime() - a.modified.getTime())
       .slice(0, CONTEXT_MAX_SESSIONS);
-    if (picked.length === 0) return '';
+    const notes = notesForFolder(deps.notes?.() ?? [], cwd);
+    if (picked.length === 0 && notes.length === 0) return '';
 
     const header = 'SessionMem: recent sessions from all agents in this folder (newest first):';
     const footer = 'For details, call the sessionmem MCP tool sessions_read(id) with one of the ids above.';
     const now = deps.now ?? new Date();
+    // Notes first: they are decisions someone chose to keep. They share the same character cap.
+    const noteLines: string[] = [];
+    let used = 0;
+    if (notes.length > 0) {
+      used += 'Saved notes for this project:'.length + 1;
+      for (const n of notes) {
+        const line = `- ${clip(oneLine(n.text), 300)}`;
+        if (used + line.length + 1 > CONTEXT_MAX_CHARS / 2) break;
+        noteLines.push(line);
+        used += line.length + 1;
+      }
+    }
     const lines: string[] = [];
-    let used = header.length + footer.length + 2;
+    if (picked.length > 0) used += header.length + footer.length + 2;
     for (const s of picked) {
       const line = sessionLine(s, titles, now);
       if (used + line.length + 1 > CONTEXT_MAX_CHARS) break;
       lines.push(line);
       used += line.length + 1;
     }
-    if (lines.length === 0) return '';
+    if (lines.length === 0 && noteLines.length === 0) return '';
 
-    const block = [header, ...lines, footer].join('\n');
+    const block = [
+      ...(noteLines.length > 0 ? ['Saved notes for this project:', ...noteLines] : []),
+      ...(lines.length > 0 ? [header, ...lines, footer] : []),
+    ].join('\n');
     return JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: block } });
   } catch {
     return '';

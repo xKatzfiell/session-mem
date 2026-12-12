@@ -130,16 +130,14 @@
     }
   }
 
-  /* The unread dot of a chat updated in the last minute sends out a soft ring, like radar. */
-  --animate-ring: ring 1.8s var(--ease-openbot) infinite;
-  @keyframes ring {
+  /* The unread dot of a chat updated in the last minute: its blue neon glow breathes softly; the dot itself stays solid. */
+  --animate-neon: neon 2.4s ease-in-out infinite alternate;
+  @keyframes neon {
     from {
-      opacity: 0.8;
-      transform: scale(1);
+      box-shadow: 0 0 4px 1px var(--color-unread), 0 0 12px 3px color-mix(in srgb, var(--color-unread) 55%, transparent);
     }
     to {
-      opacity: 0;
-      transform: scale(3);
+      box-shadow: 0 0 2px 0 var(--color-unread), 0 0 6px 1px color-mix(in srgb, var(--color-unread) 25%, transparent);
     }
   }
 

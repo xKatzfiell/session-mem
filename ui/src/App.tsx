@@ -57,11 +57,21 @@ function Shell() {
       <IconRail view={view} onView={go} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
       {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer.
           On wider screens Settings brings its own section list in the sidebar's place. */}
-      {(compact || (!sidebarHidden && view !== 'settings')) && <SessionSidebar />}
+      {(compact || view !== 'settings') && (
+        // Stays mounted when hidden so it can slide out (and keep its search and scroll); the wrapper clips it. Phones use the drawer instead.
+        <div inert={!compact && sidebarHidden ? true : undefined} className="flex shrink-0 overflow-hidden max-[860px]:contents">
+          <div className={`flex transition-[margin-left] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${!compact && sidebarHidden ? '-ml-(--sidebar-w)' : ''}`}>
+            <SessionSidebar />
+          </div>
+        </div>
+      )}
       {!compact && !sidebarHidden && view !== 'settings' && <SidebarResizer width={sidebarWidth} onWidth={setSidebarWidth} />}
       {compact && drawerOpen && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[80] bg-black/50" />}
-      <main key={view} className="flex min-w-0 flex-1 animate-enter flex-col bg-canvas">
-        <Body />
+      <main className="flex min-w-0 flex-1 flex-col bg-canvas">
+        {/* Only the content fades in; main keeps its background so the darker frame never shows through. */}
+        <div key={view} className="flex min-h-0 flex-1 animate-enter flex-col">
+          <Body />
+        </div>
       </main>
     </div>
   );

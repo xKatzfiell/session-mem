@@ -291,7 +291,7 @@ export function SessionRow({ item, selected, bulk, checked, swipeOpen, onSwipeCh
                   </span>
                 )}
                 {unread && (
-                  <span className={`size-2 shrink-0 self-center rounded-full bg-unread transition-[opacity,scale] duration-base ease-openbot starting:scale-50 starting:opacity-0 ${age === 'now' ? 'relative shadow-[0_0_8px_2px_var(--color-unread)] after:absolute after:inset-0 after:animate-ring after:rounded-full after:bg-unread' : ''}`}>
+                  <span className={`size-2 shrink-0 self-center rounded-full bg-unread transition-[opacity,scale] duration-base ease-openbot starting:scale-50 starting:opacity-0 ${age === 'now' ? 'animate-neon' : ''}`}>
                     <span className="sr-only">Updated</span>
                   </span>
                 )}

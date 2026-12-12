@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { saveSettings, useHealth, useHiddenSessions, useSettings, type Settings, type SettingsPatch } from '../api';
+import { saveSettings, useHealth, useHiddenSessions, useSettings, useUpdateStatus, type Settings, type SettingsPatch } from '../api';
+import { runUpdate } from '../app/update';
 import { useSidebar } from '../app/sidebarContext';
 import { useDelayedFlag } from '../app/useDelayedFlag';
-import { Button, EmptyState, Skeleton } from '../components/ui';
+import { Button, EmptyState, Skeleton, useToast } from '../components/ui';
 import { SearchGlyph } from '../sidebar/icons';
 import { SECTIONS, SECTION_IDS, matchesQuery, sectionLabel, useSettingsSection, type SectionId, type SettingCard, type SettingItem } from './model';
 import { SECTION_ICONS, buildSection, type SectionContext } from './sections';
@@ -13,6 +14,8 @@ export function SettingsView() {
   const { data, error, loading, reload } = useSettings();
   const health = useHealth();
   const hidden = useHiddenSessions();
+  const update = useUpdateStatus();
+  const toast = useToast();
   const { openHidden } = useSidebar();
   const section = useSettingsSection();
   const [query, setQuery] = useState('');
@@ -60,6 +63,8 @@ export function SettingsView() {
       hiddenCount: hidden.data?.total ?? 0,
       save: (patch) => void save(base, patch),
       openHidden,
+      update: update.data,
+      onUpdate: () => void runUpdate(toast),
     };
     for (const id of SECTION_IDS) {
       const cards = buildSection(id, ctx)

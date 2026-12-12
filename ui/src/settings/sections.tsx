@@ -1,6 +1,6 @@
 // The cards of each settings section. Only real settings and read-only facts from the worker, the CLI and the code.
 import type { ReactNode } from 'react';
-import type { HealthDTO, SettingsPatch, SettingsResponse, AITool, Settings, Theme } from '../api';
+import type { HealthDTO, SettingsPatch, SettingsResponse, AITool, Settings, Theme, UpdateStatus } from '../api';
 import { Button, Menu, Segmented } from '../components/ui';
 import { AgentIcon } from '../components/AgentIcon';
 import { IconAgents, IconGeneral, IconInfo, IconPlug, IconPrivacy } from '../components/icons';
@@ -27,6 +27,8 @@ export interface SectionContext {
   hiddenCount: number;
   save: (patch: SettingsPatch) => void;
   openHidden: () => void;
+  update: UpdateStatus | null;
+  onUpdate: () => void;
 }
 
 /** Nav icons, shared by the nav list. */
@@ -254,7 +256,7 @@ function mcp(): SettingCard[] {
   ];
 }
 
-function about({ health, healthFailed }: SectionContext): SettingCard[] {
+function about({ health, healthFailed, shown, save, update, onUpdate }: SectionContext): SettingCard[] {
   const version = health?.version ?? (healthFailed ? 'unknown' : '…');
   return [
     {
@@ -263,7 +265,29 @@ function about({ health, healthFailed }: SectionContext): SettingCard[] {
         {
           id: 'version',
           title: 'Version',
-          control: () => <span className="text-13 text-secondary">{version}</span>,
+          description: update?.available
+            ? update.canApply
+              ? `SessionMem ${update.latest} is available.`
+              : `SessionMem ${update.latest} is available. Run: npx @katzfiell/session-mem@latest install`
+            : undefined,
+          control: () => (
+            <span className="flex items-center gap-3">
+              <span className="text-13 text-secondary">{version}</span>
+              {update?.available && update.canApply && (
+                <Button variant="primary" size="sm" onClick={onUpdate}>
+                  Update
+                </Button>
+              )}
+            </span>
+          ),
+        },
+        {
+          id: 'check-updates',
+          title: 'Check for updates',
+          description: 'Asks the npm registry once a day for a newer version. Nothing installs until you press Update.',
+          control: (labelledBy) => (
+            <Switch checked={shown.checkUpdates} labelledBy={labelledBy} onChange={(on) => save({ checkUpdates: on })} />
+          ),
         },
         {
           id: 'server',

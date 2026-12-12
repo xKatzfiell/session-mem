@@ -18,11 +18,13 @@ export interface Settings {
   theme: Theme;
   /** Terminal app for Resume (macOS). `null` = automatic (cmux, Ghostty, then Terminal). */
   terminal: TerminalApp | null;
+  /** Ask the npm registry once a day whether a newer SessionMem exists. */
+  checkUpdates: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null };
+export const DEFAULT_SETTINGS: Settings = { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true };
 
-const KEYS: readonly string[] = ['disabledTools', 'hideOpenBotDuplicates', 'theme', 'terminal'];
+const KEYS: readonly string[] = ['disabledTools', 'hideOpenBotDuplicates', 'theme', 'terminal', 'checkUpdates'];
 
 /** Reads settings.json. Any problem (missing, unreadable, not JSON, wrong types) falls back to the default per field. */
 export function readSettings(file: string): Settings {
@@ -42,6 +44,7 @@ export function readSettings(file: string): Settings {
       : DEFAULT_SETTINGS.hideOpenBotDuplicates,
     theme: THEMES.find((t) => t === obj.theme) ?? DEFAULT_SETTINGS.theme,
     terminal: isTerminalApp(obj.terminal) ? obj.terminal : null,
+    checkUpdates: typeof obj.checkUpdates === 'boolean' ? obj.checkUpdates : DEFAULT_SETTINGS.checkUpdates,
   };
 }
 
@@ -78,6 +81,10 @@ export function validateSettingsPatch(input: unknown): SettingsPatchResult {
       return { ok: false, error: `terminal must be null or one of ${Object.keys(TERMINAL_APP_DISPLAY_NAMES).join(', ')}` };
     }
     patch.terminal = terminal;
+  }
+  if (obj.checkUpdates !== undefined) {
+    if (typeof obj.checkUpdates !== 'boolean') return { ok: false, error: 'checkUpdates must be a boolean' };
+    patch.checkUpdates = obj.checkUpdates;
   }
   return { ok: true, patch };
 }

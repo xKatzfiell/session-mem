@@ -37,6 +37,7 @@ import { isObject, stringifySorted } from './session-helpers.ts';
 import { redact } from './redact.ts';
 import { containsTerm, fold, indexRanks, normalizeTerms, searchKey, type SessionSearch } from './search-index.ts';
 import { validateSettingsPatch, type Settings } from './settings.ts';
+import type { UpdateStatus } from './update.ts';
 import { sessionLinks } from './links.ts';
 
 // MARK: - Dependencies (injected; implemented by the readers, titles, actions and quota modules)
@@ -130,6 +131,12 @@ export interface WorkerDeps {
   };
   /** FTS5 index for search; synced by the session cache reload. Omitted means the in-memory scan. */
   search?: SessionSearch;
+  /** npm update check and one-click update. `restart` runs after the response is sent. */
+  update?: {
+    status(): Promise<UpdateStatus>;
+    apply(): Promise<string>;
+    restart(): void;
+  };
 }
 
 export interface WorkerConfig {
@@ -482,6 +489,7 @@ export class WorkerServer {
   private readonly config: WorkerConfig;
   private readonly deps: WorkerDeps;
   private readonly webDir: string;
+  private updating = false;
   private readonly iconCache = new Map<string, Buffer | null>();
   private readonly webFileCache = new Map<string, Buffer | null>();
 
@@ -812,6 +820,9 @@ export class WorkerServer {
         return method === 'GET' ? this.handleUsage(request) : METHOD_NOT_ALLOWED();
       case '/api/links':
         return method === 'GET' ? this.handleLinks() : METHOD_NOT_ALLOWED();
+      case '/api/update':
+        if (method === 'GET') return this.handleUpdateStatus();
+        return method === 'POST' ? this.handleApplyUpdate() : METHOD_NOT_ALLOWED();
       case '/api/settings':
         if (method === 'GET') return this.handleGetSettings();
         return method === 'PUT' ? this.handlePutSettings(request) : METHOD_NOT_ALLOWED();
@@ -1396,6 +1407,29 @@ export class WorkerServer {
   }
 
   /** Settings plus the agents to list: installed, has sessions, or already disabled (so it can be turned back on). */
+  private async handleUpdateStatus(): Promise<WorkerResponse> {
+    const update = this.deps.update;
+    if (!update) return jsonResponse(200, 'OK', { current: this.config.version, latest: null, available: false, canApply: false });
+    return jsonResponse(200, 'OK', await update.status());
+  }
+
+  /** Takes no input: always the registry's latest release, verified against its checksum. */
+  private async handleApplyUpdate(): Promise<WorkerResponse> {
+    const update = this.deps.update;
+    if (!update) return errorResponse(404, 'Not Found', 'Updates are not available');
+    if (this.updating) return errorResponse(409, 'Conflict', 'An update is already running');
+    this.updating = true;
+    try {
+      const version = await update.apply();
+      setTimeout(() => update.restart(), 300);
+      return jsonResponse(200, 'OK', { ok: true, version });
+    } catch (error) {
+      return errorResponse(500, 'Internal Server Error', error instanceof Error ? error.message : 'Update failed');
+    } finally {
+      this.updating = false;
+    }
+  }
+
   private async handleGetSettings(): Promise<WorkerResponse> {
     const prefs = this.deps.settings.read();
     const { sessions, titles } = await this.deps.cache.allSessionsSnapshot(this.consumeNeedsReload());

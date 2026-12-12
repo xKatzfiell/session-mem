@@ -3,6 +3,7 @@ import { ApiError, errorText, request, type MutationResult } from './client';
 import { getLiveStatus, subscribeLiveStatus, subscribeSessionsChanged, type LiveStatus } from './events';
 import { readPaths } from './endpoints';
 import type {
+  UpdateStatus,
   AITool,
   HealthDTO,
   HiddenSessionsResponseDTO,
@@ -125,6 +126,11 @@ export function useSettings(): Resource<SettingsResponse> {
 }
 
 /** Health is not a session read: no live refetch. */
+/** GET /api/update: the worker asks npm at most once a day, and never while updates are switched off. */
+export function useUpdateStatus(): Resource<UpdateStatus> {
+  return useResource<UpdateStatus>(readPaths.update(), { live: false });
+}
+
 export function useHealth(): Resource<HealthDTO> {
   return useResource<HealthDTO>(readPaths.health(), { live: false });
 }

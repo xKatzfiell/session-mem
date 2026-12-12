@@ -43,6 +43,7 @@ export const readPaths = {
   usage: (params: { days?: number; tool?: AITool | '' } = {}) => withQuery('/api/usage', params),
   links: () => '/api/links',
   settings: () => '/api/settings',
+  update: () => '/api/update',
 } as const;
 
 // Writes. Session IDs only: the worker never accepts a path or command from the client.
@@ -76,6 +77,11 @@ export function unhideSessions(body: UnhideRequestDTO): Promise<MutationResult<U
 /** POST /api/pin: pins or unpins sessions. */
 export function setPinned(ids: string[], pinned: boolean): Promise<MutationResult<PinResponse>> {
   return mutate('/api/pin', { method: 'POST', body: { sessions: ids, pinned } });
+}
+
+/** POST /api/update: installs the registry's latest release (no input), then the worker restarts itself. */
+export function applyUpdate(): Promise<MutationResult<{ ok: boolean; version: string }>> {
+  return mutate('/api/update', { method: 'POST' });
 }
 
 /** PUT /api/settings: partial update (known keys only, strictly typed on the server). */

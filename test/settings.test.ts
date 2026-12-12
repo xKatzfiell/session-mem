@@ -22,8 +22,8 @@ function tmpFile(name = 'settings.json'): string {
 }
 
 test('a missing settings file reads as the defaults', () => {
-  assert.deepEqual(readSettings(tmpFile()), { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
-  assert.deepEqual(DEFAULT_SETTINGS, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
+  assert.deepEqual(readSettings(tmpFile()), { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true });
+  assert.deepEqual(DEFAULT_SETTINGS, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true });
 });
 
 test('a corrupt or non-object file reads as the defaults', () => {
@@ -44,14 +44,14 @@ test('a partly valid file keeps every valid field and defaults only the bad ones
     theme: 'purple',
   }));
   // Unknown and duplicate ids are dropped; the rest comes back in the canonical agent order.
-  assert.deepEqual(readSettings(file), { disabledTools: ['claude', 'goose'], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
+  assert.deepEqual(readSettings(file), { disabledTools: ['claude', 'goose'], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true });
 });
 
 test('updateSettings merges the patch, creates the folder and writes JSON that reads back', () => {
   const file = tmpFile();
   assert.deepEqual(updateSettings(file, { theme: 'dark' }), { ...DEFAULT_SETTINGS, theme: 'dark' });
-  assert.deepEqual(updateSettings(file, { disabledTools: ['codex'] }), { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null });
-  assert.deepEqual(readSettings(file), { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null });
+  assert.deepEqual(updateSettings(file, { disabledTools: ['codex'] }), { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null, checkUpdates: true });
+  assert.deepEqual(readSettings(file), { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null, checkUpdates: true });
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).theme, 'dark');
   // The atomic write leaves no temp file behind.
   assert.deepEqual(readdirSync(join(file, '..')), ['settings.json']);
@@ -62,7 +62,7 @@ test('updateSettings replaces a corrupt file with valid settings', () => {
   mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, '{broken');
   updateSettings(file, { hideOpenBotDuplicates: false });
-  assert.deepEqual(readSettings(file), { disabledTools: [], hideOpenBotDuplicates: false, theme: 'system', terminal: null });
+  assert.deepEqual(readSettings(file), { disabledTools: [], hideOpenBotDuplicates: false, theme: 'system', terminal: null, checkUpdates: true });
 });
 
 test('settings.json is written owner-only (0600)', { skip: process.platform === 'win32' }, () => {

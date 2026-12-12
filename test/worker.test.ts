@@ -1463,7 +1463,7 @@ test('settings: auth, strict validation, 413 on big bodies, and a saved PUT is r
 
     const get = await send(h.port, { path: '/api/settings', headers: auth });
     assert.equal(get.status, 200);
-    assert.deepEqual(get.json().settings, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
+    assert.deepEqual(get.json().settings, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true });
     // Installed agents plus any with sessions; the fake installs claude, codex and openbot.
     assert.deepEqual(
       (get.json().agents as Array<{ id: string; count: number }>).map((a) => [a.id, a.count]),
@@ -1478,11 +1478,11 @@ test('settings: auth, strict validation, 413 on big bodies, and a saved PUT is r
       assert.equal(res.status, 400, bad);
       assert.match(String(res.json().error), /.+/);
     }
-    assert.deepEqual(h.settings.value, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null });
+    assert.deepEqual(h.settings.value, { disabledTools: [], hideOpenBotDuplicates: true, theme: 'system', terminal: null, checkUpdates: true });
 
     const saved = await put('{"disabledTools":["codex"],"theme":"dark"}');
     assert.equal(saved.status, 200);
-    assert.deepEqual(saved.json().settings, { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null });
+    assert.deepEqual(saved.json().settings, { disabledTools: ['codex'], hideOpenBotDuplicates: true, theme: 'dark', terminal: null, checkUpdates: true });
     assert.deepEqual(h.settings.value.disabledTools, ['codex']);
 
     assert.equal((await send(h.port, { method: 'POST', path: '/api/settings', headers: auth, body: '{}' })).status, 405);

@@ -40,6 +40,7 @@ export interface SearchResponseDTO extends SearchResponseBase {
 
 export type { Settings, Theme } from '../../../src/settings';
 export type { SessionLink } from '../../../src/links';
+export type { UpdateStatus } from '../../../src/update';
 
 /** GET /api/settings. `agents` lists the agents to show, with session counts. `terminals` are the installed Resume apps (macOS). */
 export interface SettingsResponse {

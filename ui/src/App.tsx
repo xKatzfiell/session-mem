@@ -5,6 +5,7 @@ import { useSidebarHidden } from './app/useSidebarHidden';
 import { useSidebarWidth } from './app/sidebarWidth';
 import { useView, type View } from './app/useView';
 import { VIEW_BODY } from './app/views';
+import { UpdateNotice } from './app/update';
 import { IconRail } from './components/IconRail';
 import { SessionSidebar } from './components/SessionSidebar';
 import { SidebarResizer } from './components/SidebarResizer';
@@ -54,6 +55,7 @@ function Shell() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-frame" style={{ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties}>
+      <UpdateNotice />
       <IconRail view={view} onView={go} sidebarHidden={sidebarHidden} onToggleSidebar={toggleSidebar} />
       {/* On phones the sidebar stays mounted (search and scroll survive) and slides in as a drawer.
           On wider screens Settings brings its own section list in the sidebar's place. */}

@@ -30,6 +30,8 @@ import { TelemetryIndex, telemetryIndexPath } from './telemetry-index.ts';
 import { SearchIndex, searchIndexPath } from './search-index.ts';
 import { extractToolActivity, formatToolActivityLine } from './activity.ts';
 import { readSettings, updateSettings } from './settings.ts';
+import { Updater } from './update.ts';
+import { spawn } from 'node:child_process';
 
 // MARK: - Wiring
 
@@ -348,6 +350,26 @@ async function serve(options: ServeOptions, wiring: CliWiring): Promise<number> 
   const loc = sessionLocations(ctx);
   const deps = wiring.workerDeps(ctx.homeDir);
   const token = persistentToken(join(p.supportDir, 'worker-token'));
+  const appDir = join(p.supportDir, 'app');
+  const updater = new Updater({
+    current: SERVER_VERSION,
+    appDir,
+    cacheFile: join(p.supportDir, 'update-check.json'),
+    enabled: () => readSettings(p.settingsPath).checkUpdates,
+  });
+  deps.update ??= {
+    status: () => updater.status(),
+    apply: () => updater.apply(),
+    // The new copy takes over the same port and token; the open browser tab reconnects to it.
+    restart: () => {
+      void server.stop().finally(() => {
+        removeWorkerState(p.workerStatePath, process.pid);
+        const child = spawn(process.execPath, [join(appDir, 'dist', 'cli.js'), 'serve', '--port', String(server.boundPort), '--no-open'], { detached: true, stdio: 'ignore', windowsHide: true });
+        child.unref();
+        process.exit(0);
+      });
+    },
+  };
   const server = new WorkerServer(
     {
       port: options.port,
